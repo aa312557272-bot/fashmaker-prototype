@@ -3,7 +3,7 @@
  document.body.classList.add('fm-shell');
  if(['index.html','product-suite.html'].includes(page))document.body.classList.add('fm-image-shell');
  const old=document.querySelector('aside.sidebar');const side=document.createElement('aside');side.className='sidebar fm-sidebar';
- const paths={home:'M3 10 12 3l9 7v10h-6v-6H9v6H3Z',image:'M3 4h18v16H3Zm2 12 5-6 4 4 3-3 4 5M7 8h.01',video:'M3 6h12v12H3Zm12 4 6-4v12l-6-4',square:'M4 4h16v16H4Z',copy:'M8 8h13v13H8ZM3 16V3h13',outfit:'M12 4v4l8 5v4H4v-4l8-5',note:'M5 3h14v18H5Zm4 5h6m-6 4h6m-6 4h4',folder:'M3 6h7l2 3h9v11H3Z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v6l4 2',gear:'M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2M16 8l2-2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z'};
+ const paths={search:'M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',home:'M3 10 12 3l9 7v10h-6v-6H9v6H3Z',image:'M3 4h18v16H3Zm2 12 5-6 4 4 3-3 4 5M7 8h.01',video:'M3 6h12v12H3Zm12 4 6-4v12l-6-4',square:'M4 4h16v16H4Z',copy:'M8 8h13v13H8ZM3 16V3h13',outfit:'M12 4v4l8 5v4H4v-4l8-5',note:'M5 3h14v18H5Zm4 5h6m-6 4h6m-6 4h4',folder:'M3 6h7l2 3h9v11H3Z',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v6l4 2',gear:'M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2M16 8l2-2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z'};
  const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]||paths.video}"/></svg>`;
  const current = page === 'product-detail.html' ? 'asset-library.html' : page;
  const links = [
@@ -14,7 +14,8 @@
    ['AI 换装','ai-tryon.html','outfit'],
    ['穿搭分离','outfit-separation.html','outfit'],
    ['数字人口播','digital-human.html','video'],
-   ['图文笔记','graphic-notes.html','note']
+   ['图文笔记','graphic-notes.html','note'],
+   ['选品助手','sourcing-assistant.html','search']
  ];
  const management = [
    ['资产库','asset-library.html','folder'],

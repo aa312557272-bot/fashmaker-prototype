@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FashMaker · 选品助手</title>
+  <link rel="stylesheet" href="sourcing-assistant.css?v=20261202-analysis">
+  <script defer src="prototype-catalog.js"></script>
+  <script defer src="sourcing-assistant.js?v=20261202-analysis"></script>
+  <script defer src="shared-sidebar.js?v=20261130-add-plan"></script>
+</head>
+<body>
+<main class="sourcing">
+  <header class="sourcing-top">
+    <h1>选品助手</h1>
+    <div class="actions"><button id="historyBtn" type="button">历史对话</button><button id="newChat" type="button">＋ 新对话</button></div>
+  </header>
+  <section id="conversation" class="conversation" aria-label="选品对话">
+    <div id="welcome" class="welcome">
+      <div class="source-label">1688 货源 · 示例数据</div>
+      <h2>你想找什么货？</h2>
+      <p>输入商品关键词、预算或起订要求，也可以上传参考图或从商品库选取商品。</p>
+      <div class="examples" aria-label="试试这些问题">
+        <button type="button">找 40 元以内的针织上衣</button>
+        <button type="button">对比起订 20 件以内的通勤背包</button>
+        <button type="button">分析随行保温杯，库存优先</button>
+      </div>
+    </div>
+    <div id="messages" role="log" aria-label="对话消息"></div>
+  </section>
+  <form id="composer" class="composer">
+    <div id="analysisActions" class="analysis-actions" role="group" aria-label="分析当前货源"></div>
+    <div id="attachments" class="attachments"></div>
+    <textarea id="question" aria-label="选品需求" maxlength="2000" rows="2" placeholder="例如：找 40 元以内的针织上衣，适合小批量试单"></textarea>
+    <div class="composer-actions">
+      <div class="actions">
+        <button type="button" id="upload">＋ 上传图片</button>
+        <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <button type="button" id="chooseProduct">从商品库选取</button>
+      </div>
+      <button class="primary" type="submit" id="send">发送 ↑</button>
+    </div>
+    <p id="notice" role="status"></p>
+    <small>本地演示 · 1688 货源为示例数据 · 图片仅作为对话附件</small>
+  </form>
+</main>
+<dialog id="productDialog" aria-labelledby="productTitle">
+  <header><h2 id="productTitle">从商品库选取</h2><button type="button" data-close>关闭</button></header>
+  <input id="productSearch" type="search" aria-label="搜索商品" placeholder="按商品名称搜索">
+  <div id="productList" class="dialog-list"></div>
+</dialog>
+<dialog id="historyDialog" class="history-drawer" aria-labelledby="historyTitle">
+  <header><h2 id="historyTitle">历史对话</h2><button type="button" data-close>关闭</button></header>
+  <div id="historyList" class="dialog-list"></div>
+</dialog>
+</body>
+</html>
