@@ -1,6 +1,6 @@
 # FashMaker 商品内容创作原型文档
 
-本目录记录最新原型的页面字段、任务状态、历史、资产归档与开发交付。表格中的 Demo 链接指向 GitHub Pages 在线演示；文档链接仍指向 GitHub 仓库内的 Markdown。最近更新：2026-11-24。
+本目录记录最新原型的页面字段、任务状态、历史、资产归档与开发交付。表格中的 Demo 链接指向 GitHub Pages 在线演示；文档链接仍指向 GitHub 仓库内的 Markdown。最近更新：2026-12-02。
 
 当前 HTML 为静态交互演示，使用本机浏览器存储，不调用真实 AI 服务。开发文档中的正式服务目标不代表已上线。
 
@@ -11,6 +11,7 @@
 | AI 换装 / 改姿势 / 多模特 / 多商品 | [ai-tryon-flow.md](ai-tryon-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/ai-tryon.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/ai-tryon.html) |
 | 穿搭分离 | [outfit-separation-flow.md](outfit-separation-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/outfit-separation.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/outfit-separation.html) |
 | 图文笔记 Agent | [graphic-notes-flow.md](graphic-notes-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/graphic-notes.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/graphic-notes.html) |
+| 选品助手 Agent | [交互、接口与验收](sourcing-assistant-flow.md) · [字段契约](developer-field-contract.md#选品助手-agent) · [后台提示词](sourcing-assistant-prompt.md) | 本地打开 `sourcing-assistant.html` |
 | 数字人口播 | [digital-human-flow.md](digital-human-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/digital-human.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/digital-human.html) |
 | 商品生视频 | [product-video-flow.md](product-video-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/product-video.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/product-video.html) |
 | 爆款复刻 · 结构复刻 | [viral-remix-flow.md](viral-remix-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/viral-remix.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/viral-remix.html) |
@@ -52,6 +53,7 @@
 | 当前输入与未提交草稿 | 各创作设置区 | 页面内状态 |
 | 单品任务、图文笔记结果 | 对应功能历史抽屉 | 本机 IndexedDB，部分功能本地存储回退 |
 | 批次与子任务 | 批量生图历史 | 本机 localStorage |
+| 选品对话、参考图与货源分析 | 选品助手历史对话 | 本机 IndexedDB |
 | 生成图片 / 视频演示项 | 资产库「AI生成」与关联商品详情 | 本机 localStorage |
 | 商品信息与关联素材 | 资产库「商品」 | 本机 localStorage |
 | 账户空间 / 积分流水 / 订单 / 成员与邀请 | 账户中心与头像菜单 | 本机 localStorage `fashmaker-account-center-v1`，仅演示 |

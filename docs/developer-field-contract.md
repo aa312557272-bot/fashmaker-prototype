@@ -517,3 +517,41 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 模型管理新增独立厂商视图；厂商实体字段 `id/name/protocol/endpoint/enabled/updatedAt`，模型以稳定 `providerId` 关联。厂商共享协议、接口地址和会话Key变更应用于该厂商全部模型；模型仍保留自身 `kind/name/modelId/enabled`。有效模型状态为厂商与模型均启用；厂商停用只影响有效状态，不改写模型自己的enabled，重新启用恢复其原状态。停用厂商后该厂商模型不能做默认、不能在创作模型框选择、生成提交须拦截。若默认模型因此不可用，删除该类型默认并回到平台默认。
 
 厂商元数据使用localStorage `fashmaker-model-providers-v1`，子模型通过providerId关联；厂商测试Key仅当前标签页sessionStorage，键为 `fashmaker-model-providers-v1:<providerId>`。旧模型缺providerId时迁移到「旧版模型厂商」，旧模型原元数据与历史快照保留。厂商编辑后子模型的协议、接口和验证状态同步更新。本原型仍不调用网络或托管生产密钥。
+
+## 选品助手 Agent
+
+| 字段 | 规则 | 默认 |
+| --- | --- | --- |
+| 对话输入 | 文本最多 2000 字符；文字、图片、商品至少有一项才可发送 | 空 |
+| 参考图 | JPG/PNG/WebP，单轮累计最多 4 张，单张 ≤10 MB，支持逐张移除 | 空 |
+| 商品引用 | 商品库单选，保留稳定 `productId` 及名称、描述、卖点和封面快照；可与图片同时存在 | 空 |
+| 示例货源 | 针织上衣、通勤背包、保温杯；支持预算和起订量上限、库存下限、仅在售及价格、起订量、库存或销量下限排序 | 起订量升序 |
+| 历史 | IndexedDB `fashmaker-sourcing-assistant` / `chats`，按最后消息时间倒序；保留每轮输入和回复，打开后可续聊 | 空 |
+
+新增共享导航「选品助手」。每次成功发送后清空输入框及待发送附件，已发送快照留在消息中。新对话不删除旧记录。分析结果只归入选品对话。真实接口与演示差异见[流程文档](sourcing-assistant-flow.md)。
+
+| 选品结果附加字段 | 规则 |
+| --- | --- |
+| `image` / `imageIsIllustrative` | 商品主图；示例占位图标识为「示意图」，图缺失时显示占位 |
+| `priceLabel` / `salesLabel` / `activityLabel` / `supplier` | 保留展示价、销量、热度、供应商原文；旧记录允许缺失 |
+| `listingStatus` / `stock` / `salesFloor` | 上架状态、可用库存件数、示例销量下限；库存 0 为已知缺货，空值为未知 |
+| 商品对比 | 同轮自动展示上架、价格、库存和销售情况，单条结果展示概览；缺失字段显式标记 |
+
+| 对话分析字段 | 规则 |
+| --- | --- |
+| `analysisMode` / `analysisSource` | 商品分析、竞品分析、数据分析；记录引用的最近一轮货源摘要，分析内容随对话保存 |
+| 样本与缺失值 | 分析以检索结果快照为输入，均价和销量汇总注明已知样本数；库存未知和已知缺货分别记录 |
+
+### 原型对话存储结构
+
+| 对象 | 字段与规则 |
+| --- | --- |
+| 对话 | `id` 为稳定 UUID，首次成功发送时建立；`title` 取首轮文字或商品名，纯图片用「图片参考」，最多 60 字符；`updatedAt` 为最近成功发送的毫秒时间戳；`messages[]` 以发送顺序保存 |
+| 用户消息 | `role=user`、`text`、`images[]` 和可空的 `product`。图片快照含文件名 `name` 和数据 URL `src`；商品快照含 `productId`、`name`、`description`、`sellingPoints`、`image` |
+| 检索消息 | `role=assistant`、`summary`、`text`、`offers[]`、`category` 及筛选快照 `maxPrice`、`maxMoq`、`listedOnly`、`minStock`、`sort` |
+| 排序 | `moq` 按起订量升序，`price` 按价格升序，`stock` 按库存降序且未知排末尾，`sales` 按示例销量下限降序 |
+| 货源对象 | `name` 商品名、`price` 示例单价（人民币元）、`moq` 起订件数、`risk` 核对事项，以及上表中的展示字段。旧记录缺新增字段仍应可读 |
+| 分析消息 | `role=assistant`、`analysisMode`、可选 `analysisSource`（来源检索摘要）、`text`。连续分析读取同一对话最后一条带 `summary` 的检索回复 |
+| 历史续聊 | 同一 `id` 内追加用户和助手两条消息。新对话建立新 ID。打开历史清空草稿，恢复已保存数据；金额、顺序和文案按原记录展示 |
+
+正式服务建议在消息上保存 `sourceBatchId` 以精确关联检索快照，另保留来源商品标识、采集时间、商品链接、价格/库存 SKU 粒度和销量统计口径。原型分析消息中的 `analysisSource` 为可读摘要。
