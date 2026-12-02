@@ -400,7 +400,7 @@ localStorage键为fashmaker-shop-demo-v1，与既有商品库分开。模拟审�
 ## 2026-11-12 个人菜单与会员充值
 
 - 账号名称沿用 Ricky Tang、头像 R、空间为个人空间，积分余额由当前空间本地流水计算，使用独立账户演示存储。参考图的私人账号与 1745 余额不作为默认数据。
-- 菜单顺序：账号、积分充值、邀请有礼、联系我们、积分明细、订单明细、当前团队、账号管理、退出系统。积分与订单打开账户中心；当前团队支持切换及创建团队演示；邀请有礼进入邀请奖励筛选。其余占位项不执行真实账号操作。
+- 菜单顺序：账号、积分充值、邀请有礼、联系我们、积分明细、订单明细、当前团队、账号管理、退出系统。积分与订单打开账户中心；当前团队支持切换及创建团队演示；邀请有礼进入账户中心代理推广页签。其余占位项不执行真实账号操作。
 - 版本顺序：自定义模型版 / OCP版 / 团队版。个人999元/年、团队1999元/年；个人不含团队管理，团队含，其他付费功能及服务相同。团队赠送积分多于个人，两者具体额度待定；不沿用截图旧值。精确枚举见[个人菜单与会员流程](account-membership-flow.md)。
 - 自定义模型版：price=0（文案免费），teamManagement=false（不含团队管理，其他权益开放），giftCredits=0（不赠送积分）；主按钮固定「去配置模型」，目标 model-management.html。仅为套餐展示口径，不新增真实鉴权或会员状态。
 - 弹窗默认关闭；头像打开菜单，充值关闭菜单并打开弹窗；关闭按钮、外部点击和 Esc 关闭，焦点返回入口。桌面及中屏三列，窄屏一列滚动。
@@ -450,7 +450,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 
 ## 账户中心与多团队 v1.0（2026-11-13）
 
-以[账户中心流程](account-center-flow.md)为新增模块统一口径，覆盖旧菜单固定0余额/充值记录/团队仅占位约定。URL tab=credits/orders/members，workspace为稳定空间ID，invite为仅本地演示邀请token。
+以[账户中心流程](account-center-flow.md)为新增模块统一口径，覆盖旧菜单固定0余额/充值记录/团队仅占位约定。URL tab=credits/orders/members/promotion，workspace为稳定空间ID，invite为仅本地演示邀请token。
 
 | 对象/字段 | 实现口径 |
 | --- | --- |
@@ -555,3 +555,18 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | 历史续聊 | 同一 `id` 内追加用户和助手两条消息。新对话建立新 ID。打开历史清空草稿，恢复已保存数据；金额、顺序和文案按原记录展示 |
 
 正式服务建议在消息上保存 `sourceBatchId` 以精确关联检索快照，另保留来源商品标识、采集时间、商品链接、价格/库存 SKU 粒度和销量统计口径。原型分析消息中的 `analysisSource` 为可读摘要。
+
+
+## 代理推广 v1.0
+
+以[代理推广流程](promotion-flow.md)为准。演示数据在账户中心键 `fashmaker-account-center-v1` 的可选 `promotion` 字段，旧数据首次读取用示例初始化。
+
+| 字段 / 控件 | 默认及规则 |
+| --- | --- |
+| role | customer 普通用户（默认） / promoter 正式推广员；从既有账户身份读取 |
+| rewards.customer / rewards.promoter | 100 / 200；非负安全整数，promoter > customer；旧配置转换为原实际奖励积分 |
+| ref / 昵称 / 邮箱 | 链接参数 ref 为个人邀请识别码；昵称去首尾空格后 1–40 字；虚构邮箱必填，最多 254 字，去首尾空格并小写；拒绝已有或重复邮箱 |
+| records[] | id、name、email、at（注册时间戳）、role、points、consumed、rechargeCents、ledgerId。邮箱仅用于本地查重；role/points 为结算快照 |
+| points / ledgerId | 注册时按 role 取对应的固定奖励积分；大于 0 时同次写入关联个人 invite_reward 流水，流水以 referralId 关联；0 时 ledgerId 为 null |
+| consumed / rechargeCents | 受邀人累计净消费积分 / 人民币累计实付充值净额（分）；新注册默认均为 0 |
+| 列表筛选 | 昵称、注册开始/结束日期（北京时间，含边界）、消费情况、充值情况；默认空查询、无日期限制、全部状态；0 为未发生，大于 0 为已发生 |

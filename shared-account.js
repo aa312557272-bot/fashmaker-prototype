@@ -97,6 +97,6 @@
  menu.querySelector('[data-account-action=team]').onclick=()=>navigate('members',accountStore.current().id);
  menu.querySelector('[data-account-action=credits]').onclick=()=>navigate('credits',accountStore.current().id);
  menu.querySelector('[data-account-action=card]').onclick=()=>navigate('orders',accountStore.current().id);
- menu.querySelector('[data-account-action=gift]').onclick=()=>{const url=new URL('account-center.html',location.href);url.search=new URLSearchParams({tab:'credits',workspace:accountStore.current().id,type:'invite_reward'}).toString();location.href=url.href};
+ menu.querySelector('[data-account-action=gift]').onclick=()=>{const url=new URL('account-center.html',location.href);url.search=new URLSearchParams({tab:'promotion'}).toString();location.href=url.href};
  window.FashAccountUI={openRecharge};window.addEventListener('fashmaker-account-changed',syncWorkspace);syncWorkspace();
 })();

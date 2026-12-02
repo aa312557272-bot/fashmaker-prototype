@@ -23,6 +23,58 @@ function editable(data,id){const w=workspace(data,id),actor=w.members.find(m=>m.
 function validate(fields){const email=String(fields.email||'').trim().toLowerCase(),note=String(fields.note||'').trim(),role=fields.role||'member',raw=fields.quota;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error('请填写有效邮箱');if(note.length>100)throw Error('备注不能超过100字符');if(!['member','admin'].includes(role))throw Error('请选择管理员或成员');const quota=raw===''||raw===null||raw===undefined?null:Number(raw);if(quota!==null&&(!Number.isSafeInteger(quota)||quota<0))throw Error('额度上限须为非负整数，留空表示不限');return{email,note,role,quota}}
 const api={KEY,SELF,read:()=>clone(read()),current:()=>clone(workspace(read())),balance(id){const d=read(),w=workspace(d,id);return d.ledger.filter(l=>l.workspaceId===w.id).reduce((sum,l)=>sum+l.delta,0)},usage(id,memberId){const d=read();return Math.max(0,-d.ledger.filter(l=>l.workspaceId===id&&l.memberId===memberId&&['consume','refund'].includes(l.type)).reduce((sum,l)=>sum+l.delta,0))},switchWorkspace(id){return save(d=>{workspace(d,id);d.currentWorkspaceId=id;return id})},createTeam(name){name=String(name||'').trim();if(!name||name.length>50)throw Error('团队名称必填，最多50字符');return save(d=>{if(d.workspaces.some(w=>w.kind==='team'&&w.name===name))throw Error('已有同名团队，请使用其他名称');const at=now(),w={id:uid('team'),name,kind:'team',plan:'团队版 · 演示',createdAt:at,members:[{id:SELF,name:'Ricky Tang',email:'ricky@example.com',note:'团队创建者',role:'owner',status:'active',joinedAt:at,lastLoginAt:at,quota:null}]};d.workspaces.push(w);d.currentWorkspaceId=w.id;return w})},invite(id,fields){const input=validate(fields);return save(d=>{const w=editable(d,id);if(w.members.some(m=>m.email.toLowerCase()===input.email&&['active','invited'].includes(m.status)))throw Error('该邮箱已在团队或已有待加入邀请');const m={id:uid('member'),name:input.email.split('@')[0],...input,status:'invited',invitedAt:now(),joinedAt:null,lastLoginAt:null,token:uid('invite')};w.members.push(m);return m})},editMember(id,memberId,fields){const input=validate(fields);return save(d=>{const w=editable(d,id),m=w.members.find(m=>m.id===memberId);if(!m||m.role==='owner'||!['active','invited'].includes(m.status))throw Error('该成员不可编辑');Object.assign(m,{note:input.note,role:input.role,quota:input.quota});return m})},removeMember(id,memberId){return save(d=>{const w=editable(d,id),m=w.members.find(m=>m.id===memberId);if(!m||m.role==='owner'||!['active','invited'].includes(m.status))throw Error('该成员不可移除');m.status=m.status==='invited'?'canceled':'removed';delete m.token;return m})},acceptInvite(id,memberId,token){return save(d=>{const w=editable(d,id),m=w.members.find(m=>m.id===memberId);if(!m||m.status!=='invited'||m.token!==token)throw Error('邀请已取消、已接受或无效');m.status='active';m.joinedAt=now();m.lastLoginAt=null;delete m.token;return m})},inviteUrl(id,memberId){const w=workspace(read(),id),m=w.members.find(m=>m.id===memberId);if(!m||m.status!=='invited'||!m.token)throw Error('邀请已失效');const url=new URL('account-center.html',location.href);url.search=new URLSearchParams({tab:'members',workspace:w.id,invite:m.token}).toString();return url.href}};
 api.transferCredits=function(targetId,rawAmount,note='',requestId){const amount=Number(rawAmount);note=String(note).trim();if(!Number.isSafeInteger(amount)||amount<=0)throw Error('派送积分必须为大于0的整数');if(note.length>200)throw Error('备注不能超过200字符');return save(d=>{const transferId=requestId||uid('transfer');const existing=d.ledger.find(l=>l.transferId===transferId&&l.type==='transfer_out');if(existing){if(existing.counterpartyWorkspaceId!==targetId||existing.delta!==-amount||existing.note!==note)throw Error('派送单号重复但内容不一致');return{transferId,amount:-existing.delta,duplicate:true}}const source=workspace(d,'personal'),target=editable(d,targetId),actor=source.members.find(m=>m.id===SELF&&m.status==='active');if(!actor)throw Error('当前账号不可使用此个人账户');const balance=d.ledger.filter(l=>l.workspaceId===source.id).reduce((s,l)=>s+l.delta,0),targetBalance=d.ledger.filter(l=>l.workspaceId===target.id).reduce((s,l)=>s+l.delta,0);if(amount>balance)throw Error('个人账户剩余积分不足，请先充值');if(!Number.isSafeInteger(targetBalance+amount))throw Error('团队积分超出可用范围');const at=now(),outId=uid('flow'),inId=uid('flow'),base={transferId,sourceWorkspaceId:source.id,sourceWorkspaceName:source.name,targetWorkspaceId:target.id,targetWorkspaceName:target.name,memberId:SELF,memberName:actor.name,memberEmail:actor.email,note,at,demo:true};d.ledger.push({...base,id:outId,workspaceId:source.id,title:'个人派送积分至「'+target.name+'」',type:'transfer_out',delta:-amount,counterpartyWorkspaceId:target.id,counterpartyWorkspaceName:target.name,linkedLedgerId:inId},{...base,id:inId,workspaceId:target.id,title:'收到个人账户 '+actor.name+' 派送积分',type:'transfer_in',delta:amount,counterpartyWorkspaceId:source.id,counterpartyWorkspaceName:source.name,linkedLedgerId:outId});return{transferId,amount,sourceBalance:balance-amount,targetBalance:targetBalance+amount}})};
+// Referral rewards and their ledger entries are committed together.
+function promotion(data) {
+ if (data.promotion) {
+  const {rates,rewards, ...saved} = data.promotion;
+  return {...saved, rewards: rewards ?? {customer: rates.customer * 10, promoter: rates.promoter * 10}};
+ }
+ const legacy = data.ledger.find(entry => entry.id === 'personal-invite');
+ const records = legacy ? [{
+  id: 'demo-lin', name: '林小夏', at: legacy.at, role: 'customer',
+  points: legacy.delta, consumed: 280, rechargeCents: 9900, ledgerId: legacy.id
+ }] : [];
+ return { role: 'customer', rewards: { customer: 100, promoter: 200 }, records };
+}
+api.promotion = () => clone(promotion(read()));
+api.savePromotion = function(rewards) {
+ if (![rewards.customer,rewards.promoter].every(points => Number.isSafeInteger(points) && points >= 0)) {
+  throw Error('请输入非负整数积分');
+ }
+ if (rewards.promoter <= rewards.customer) throw Error('正式推广员奖励须高于普通用户');
+ return save(data => {
+  data.promotion = {...promotion(data), rewards};
+  return data.promotion;
+ });
+};
+api.referralCode = 'FM-RICKY';
+api.registerReferral = function(code, rawName, rawEmail) {
+ const name = rawName.trim(), email = rawEmail.trim().toLowerCase();
+ if (code !== api.referralCode) throw Error('邀请链接无效');
+ if (!name || name.length > 40) throw Error('请输入 1–40 字的昵称');
+ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw Error('请输入有效的演示邮箱');
+ return save(data => {
+  const state = promotion(data);
+  if (state.records.some(record => record.email === email) ||
+      data.workspaces.some(space => space.members.some(member => member.email.toLowerCase() === email))) {
+   throw Error('该邮箱已有账户或邀请记录，请使用新的演示邮箱');
+  }
+  const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
+  const points = state.rewards[state.role];
+  const balance = data.ledger.filter(entry => entry.workspaceId === 'personal').reduce((sum, entry) => sum + entry.delta, 0);
+  if (!Number.isSafeInteger(balance + points)) throw Error('奖励超过个人积分余额上限');
+  const id = uid('referral'), at = now(), ledgerId = points ? 'personal-' + id : null;
+  const record = {id, name, email, at, role: state.role, points, consumed: 0, rechargeCents: 0, ledgerId};
+  state.records.push(record);
+  data.promotion = state;
+  if (ledgerId) data.ledger.push({
+   id: ledgerId, workspaceId: 'personal', memberId: SELF, memberName: actor.name,
+   memberEmail: actor.email, title: '邀请好友注册奖励 · ' + name,
+   type: 'invite_reward', delta: points, at, referralId: id, demo: true
+  });
+  return record;
+ });
+};
 window.FashAccountStore=api;
 window.addEventListener('storage',e=>{if(e.key===KEY)window.dispatchEvent(new Event('fashmaker-account-changed'))});
 })();
