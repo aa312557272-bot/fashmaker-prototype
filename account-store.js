@@ -25,26 +25,74 @@ const api={KEY,SELF,read:()=>clone(read()),current:()=>clone(workspace(read())),
 api.transferCredits=function(targetId,rawAmount,note='',requestId){const amount=Number(rawAmount);note=String(note).trim();if(!Number.isSafeInteger(amount)||amount<=0)throw Error('派送积分必须为大于0的整数');if(note.length>200)throw Error('备注不能超过200字符');return save(d=>{const transferId=requestId||uid('transfer');const existing=d.ledger.find(l=>l.transferId===transferId&&l.type==='transfer_out');if(existing){if(existing.counterpartyWorkspaceId!==targetId||existing.delta!==-amount||existing.note!==note)throw Error('派送单号重复但内容不一致');return{transferId,amount:-existing.delta,duplicate:true}}const source=workspace(d,'personal'),target=editable(d,targetId),actor=source.members.find(m=>m.id===SELF&&m.status==='active');if(!actor)throw Error('当前账号不可使用此个人账户');const balance=d.ledger.filter(l=>l.workspaceId===source.id).reduce((s,l)=>s+l.delta,0),targetBalance=d.ledger.filter(l=>l.workspaceId===target.id).reduce((s,l)=>s+l.delta,0);if(amount>balance)throw Error('个人账户剩余积分不足，请先充值');if(!Number.isSafeInteger(targetBalance+amount))throw Error('团队积分超出可用范围');const at=now(),outId=uid('flow'),inId=uid('flow'),base={transferId,sourceWorkspaceId:source.id,sourceWorkspaceName:source.name,targetWorkspaceId:target.id,targetWorkspaceName:target.name,memberId:SELF,memberName:actor.name,memberEmail:actor.email,note,at,demo:true};d.ledger.push({...base,id:outId,workspaceId:source.id,title:'个人派送积分至「'+target.name+'」',type:'transfer_out',delta:-amount,counterpartyWorkspaceId:target.id,counterpartyWorkspaceName:target.name,linkedLedgerId:inId},{...base,id:inId,workspaceId:target.id,title:'收到个人账户 '+actor.name+' 派送积分',type:'transfer_in',delta:amount,counterpartyWorkspaceId:source.id,counterpartyWorkspaceName:source.name,linkedLedgerId:outId});return{transferId,amount,sourceBalance:balance-amount,targetBalance:targetBalance+amount}})};
 // Referral rewards and their ledger entries are committed together.
 function promotion(data) {
- if (data.promotion) {
-  const {rates,rewards, ...saved} = data.promotion;
-  return {...saved, rewards: rewards ?? {customer: rates.customer * 10, promoter: rates.promoter * 10}};
- }
+ const saved = data.promotion;
+ if (saved?.levels) return saved;
  const legacy = data.ledger.find(entry => entry.id === 'personal-invite');
  const records = legacy ? [{
   id: 'demo-lin', name: '林小夏', at: legacy.at, role: 'customer',
   points: legacy.delta, consumed: 280, rechargeCents: 9900, ledgerId: legacy.id
  }] : [];
- return { role: 'customer', rewards: { customer: 100, promoter: 200 }, records };
+ const customerPoints = saved?.rewards?.customer ?? (saved?.rates ? saved.rates.customer * 10 : 100);
+ const promoterPoints = saved?.rewards?.promoter ?? (saved?.rates ? saved.rates.promoter * 10 : 200);
+ const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
+ return {
+  customerPoints,
+  levels: [{id:'promoter', name:'正式推广员', points:promoterPoints}],
+  agents: saved?.role === 'promoter' ? [{id:SELF, name:actor.name, email:actor.email, levelId:'promoter'}] : [],
+  records: saved?.records ?? records
+ };
 }
-api.promotion = () => clone(promotion(read()));
-api.savePromotion = function(rewards) {
- if (![rewards.customer,rewards.promoter].every(points => Number.isSafeInteger(points) && points >= 0)) {
-  throw Error('请输入非负整数积分');
- }
- if (rewards.promoter <= rewards.customer) throw Error('正式推广员奖励须高于普通用户');
+function promotionIdentity(state, email) {
+ const agent = state.agents.find(entry => entry.email === email);
+ const level = state.levels.find(entry => entry.id === agent?.levelId);
+ return level || {id:'customer',name:'普通用户',points:state.customerPoints};
+}
+api.promotion = () => {
+ const data = read(), state = promotion(data);
+ const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
+ return clone({...state, identity:promotionIdentity(state,actor.email)});
+};
+api.saveCustomerReward = function(points) {
+ if (!Number.isSafeInteger(points) || points < 0) throw Error('请输入非负整数积分');
  return save(data => {
-  data.promotion = {...promotion(data), rewards};
-  return data.promotion;
+  const state = promotion(data);
+  if (state.levels.some(level => level.points <= points)) throw Error('普通用户奖励须低于所有代理级别');
+  state.customerPoints = points;
+  data.promotion = state;
+  return points;
+ });
+};
+api.saveAgentLevel = function({id, name, points}) {
+ name = name.trim();
+ if (!name || name.length > 30) throw Error('请输入 1–30 字的级别名称');
+ if (!Number.isSafeInteger(points)) throw Error('请输入整数积分');
+ return save(data => {
+  const state = promotion(data);
+  if (points <= state.customerPoints) throw Error('代理级别奖励须高于普通用户');
+  if (name === '普通用户' || state.levels.some(level => level.id !== id && level.name.toLowerCase() === name.toLowerCase())) {
+   throw Error('该级别名称已存在');
+  }
+  const existing = state.levels.find(level => level.id === id);
+  if (id && !existing) throw Error('代理级别不存在');
+  const level = existing || {id:uid('agent-level')};
+  Object.assign(level,{name,points});
+  if (!existing) state.levels.push(level);
+  data.promotion = state;
+  return level;
+ });
+};
+api.addAgent = function({name,email,levelId}) {
+ name = name.trim();
+ if (!name || name.length > 40) throw Error('请输入 1–40 字的代理员姓名');
+ const input = validate({email});
+ return save(data => {
+  const state = promotion(data);
+  if (!state.levels.some(level => level.id === levelId)) throw Error('请选择有效代理级别');
+  if (state.agents.some(agent => agent.email === input.email)) throw Error('该邮箱已登记为代理员');
+  const agent = {id:uid('agent'), name, email:input.email, levelId};
+  state.agents.push(agent);
+  data.promotion = state;
+  return agent;
  });
 };
 api.referralCode = 'FM-RICKY';
@@ -56,15 +104,17 @@ api.registerReferral = function(code, rawName, rawEmail) {
  return save(data => {
   const state = promotion(data);
   if (state.records.some(record => record.email === email) ||
+      state.agents.some(agent => agent.email === email) ||
       data.workspaces.some(space => space.members.some(member => member.email.toLowerCase() === email))) {
    throw Error('该邮箱已有账户或邀请记录，请使用新的演示邮箱');
   }
   const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
-  const points = state.rewards[state.role];
+  const identity = promotionIdentity(state,actor.email);
+  const points = identity.points;
   const balance = data.ledger.filter(entry => entry.workspaceId === 'personal').reduce((sum, entry) => sum + entry.delta, 0);
   if (!Number.isSafeInteger(balance + points)) throw Error('奖励超过个人积分余额上限');
   const id = uid('referral'), at = now(), ledgerId = points ? 'personal-' + id : null;
-  const record = {id, name, email, at, role: state.role, points, consumed: 0, rechargeCents: 0, ledgerId};
+  const record = {id, name, email, at, role: identity.id, roleName: identity.name, points, consumed: 0, rechargeCents: 0, ledgerId};
   state.records.push(record);
   data.promotion = state;
   if (ledgerId) data.ledger.push({

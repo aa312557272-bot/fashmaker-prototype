@@ -2,22 +2,50 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261202-fixed-reward">
+<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261203-agent-levels">
 </head>
 <body>
 <header class="admin-top"><a class="admin-brand" href="total-admin.html"><span class="brand-mark">F</span><span>FashMaker<small>总后台</small></span></a><div class="top-actions"><span class="demo-badge">本地演示</span><a href="index.html">返回工作台 ↗</a></div></header>
 <div class="admin-layout"><aside class="admin-nav"><small>平台管理</small><a class="active" href="total-admin.html" aria-current="page"><span>⌂</span> 总览</a><div class="nav-group">计费与积分</div><a href="admin-points.html"><span>☆</span> Fash 积分</a><a href="admin-points.html#settings"><span>⚙</span> 注册积分配置</a><a id="promotion-nav" href="#promotion-settings"><span>◇</span> 推广奖励配置</a></aside>
-<main class="admin-content"><div id="admin-overview"><div class="page-heading"><div><small>FASHMAKER · ADMIN CONSOLE</small><h1>总后台</h1><p>平台级配置与运营管理入口</p></div><span class="access-label">平台管理员视图 · 原型演示</span></div><div class="demo-note">本总后台用于集中查看 FashMaker 平台配置。页面数据均为本地演示，不代表线上管理权限或配置已生效。</div><section class="overview"><article class="welcome-card"><div><span class="eyebrow">平台配置中心</span><h2>管理平台运行配置</h2><p>用户积分与新用户注册积分配置归属 FashMaker 总后台，不属于创作工作台功能。</p><a class="primary-link" href="admin-points.html">进入 Fash 积分管理 <span>→</span></a></div><div class="welcome-art" aria-hidden="true"><span>F</span><i>✦</i></div></article><div class="section-heading"><div><h2>总后台配置</h2><p>选择要查看的配置模块</p></div></div><div class="config-grid"><a class="config-card" href="admin-points.html"><span class="config-icon">☆</span><span class="config-copy"><b>Fash 积分</b><small>用户积分余额、流水与人工调整</small></span><span class="arrow">↗</span></a><a class="config-card" href="admin-points.html#settings"><span class="config-icon">⚙</span><span class="config-copy"><b>注册积分配置</b><small>新用户默认赠送积分</small></span><span class="arrow">↗</span></a><a class="config-card" href="#promotion-settings"><span class="config-icon">◇</span><span class="config-copy"><b>推广奖励配置</b><small>设置两类邀请人的每次注册奖励</small></span><span class="arrow">↗</span></a><div class="config-card unavailable"><span class="config-icon">◇</span><span class="config-copy"><b>计费费率</b><small>总后台入口示意，当前未接入配置页面</small></span><span class="coming">未接入</span></div></div></section></div><section class="promotion-settings" id="promotion-settings" aria-labelledby="promotion-title">
+<main class="admin-content"><div id="admin-overview"><div class="page-heading"><div><small>FASHMAKER · ADMIN CONSOLE</small><h1>总后台</h1><p>平台级配置与运营管理入口</p></div><span class="access-label">平台管理员视图 · 原型演示</span></div><div class="demo-note">本总后台用于集中查看 FashMaker 平台配置。页面数据均为本地演示，不代表线上管理权限或配置已生效。</div><section class="overview"><article class="welcome-card"><div><span class="eyebrow">平台配置中心</span><h2>管理平台运行配置</h2><p>用户积分与新用户注册积分配置归属 FashMaker 总后台，不属于创作工作台功能。</p><a class="primary-link" href="admin-points.html">进入 Fash 积分管理 <span>→</span></a></div><div class="welcome-art" aria-hidden="true"><span>F</span><i>✦</i></div></article><div class="section-heading"><div><h2>总后台配置</h2><p>选择要查看的配置模块</p></div></div><div class="config-grid"><a class="config-card" href="admin-points.html"><span class="config-icon">☆</span><span class="config-copy"><b>Fash 积分</b><small>用户积分余额、流水与人工调整</small></span><span class="arrow">↗</span></a><a class="config-card" href="admin-points.html#settings"><span class="config-icon">⚙</span><span class="config-copy"><b>注册积分配置</b><small>新用户默认赠送积分</small></span><span class="arrow">↗</span></a><a class="config-card" href="#promotion-settings"><span class="config-icon">◇</span><span class="config-copy"><b>推广奖励配置</b><small>管理代理级别、代理员和注册奖励</small></span><span class="arrow">↗</span></a><div class="config-card unavailable"><span class="config-icon">◇</span><span class="config-copy"><b>计费费率</b><small>总后台入口示意，当前未接入配置页面</small></span><span class="coming">未接入</span></div></div></section></div><section class="promotion-settings" id="promotion-settings" aria-labelledby="promotion-title">
  <h2 id="promotion-title">推广奖励配置</h2>
- <p>每邀请 1 位新用户完成注册，邀请人获得以下积分。</p>
- <form id="promotion-config">
-  <div class="promotion-fields">
-   <label>普通用户 <span><input name="customer" type="number" min="0" step="1" required> 积分</span></label>
-   <label>正式推广员 <span><input name="promoter" type="number" min="0" step="1" required> 积分</span></label>
-  </div>
-  <div class="promotion-actions"><button class="primary-link" type="submit">保存配置</button><a href="account-center.html?tab=promotion">查看账户中心 ↗</a><span id="promotion-feedback" role="status"></span></div>
- </form>
+ <p>每成功邀请一位新用户注册，按邀请人的账户身份发放固定积分。</p>
+ <section class="promotion-block" aria-labelledby="customer-heading">
+  <h3 id="customer-heading">普通用户奖励</h3>
+  <form id="promotion-config" class="promotion-actions">
+   <label>每次注册奖励 <input name="customer" type="number" min="0" step="1" required> 积分</label>
+   <button class="primary-link" type="submit">保存</button><span id="promotion-feedback" role="status"></span>
+  </form>
+ </section>
+ <section class="promotion-block" aria-labelledby="level-heading">
+  <header><h3 id="level-heading">代理级别</h3><button class="primary-link" id="add-level" type="button">新增级别</button></header>
+  <div class="promotion-table"><table><thead><tr><th scope="col">级别名称</th><th scope="col">每次注册奖励</th><th scope="col">操作</th></tr></thead><tbody id="agent-levels"></tbody></table></div>
+ </section>
+ <section class="promotion-block" aria-labelledby="agent-heading">
+  <header><h3 id="agent-heading">代理员</h3><button class="primary-link" id="add-agent" type="button">新增代理员</button></header>
+  <div class="promotion-table"><table><thead><tr><th scope="col">姓名</th><th scope="col">账户邮箱</th><th scope="col">所属级别</th></tr></thead><tbody id="agent-list"></tbody></table></div>
+ </section>
+ <a class="promotion-preview" href="account-center.html?tab=promotion">查看账户中心 ↗</a>
+ <dialog id="level-dialog" aria-labelledby="level-dialog-title">
+  <form id="level-form">
+   <h2 id="level-dialog-title">新增代理级别</h2>
+   <label>级别名称<input name="name" required maxlength="30"></label>
+   <label>每次注册奖励（积分）<input name="points" type="number" min="0" step="1" required></label>
+   <p class="promotion-error" role="status"></p>
+   <footer><button type="button" data-close>取消</button><button class="primary-link" type="submit">保存级别</button></footer>
+  </form>
+ </dialog>
+ <dialog id="agent-dialog" aria-labelledby="agent-dialog-title">
+  <form id="agent-form">
+   <h2 id="agent-dialog-title">新增代理员</h2>
+   <label>姓名<input name="name" required maxlength="40"></label>
+   <label>账户邮箱<input name="email" type="email" maxlength="254" required placeholder="name@example.com"></label>
+   <label>所属级别<select name="levelId" required></select></label>
+   <p class="promotion-error" role="status"></p>
+   <footer><button type="button" data-close>取消</button><button class="primary-link" type="submit">新增代理员</button></footer>
+  </form>
+ </dialog>
 </section></main></div>
-<script src="account-store.js?v=20261202-fixed-reward"></script><script src="admin-promotion.js"></script>
+<script src="account-store.js?v=20261203-agent-levels"></script><script src="admin-promotion.js?v=20261203-agent-levels"></script>
 </body>
 </html>

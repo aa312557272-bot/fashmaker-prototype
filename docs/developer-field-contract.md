@@ -557,16 +557,17 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 正式服务建议在消息上保存 `sourceBatchId` 以精确关联检索快照，另保留来源商品标识、采集时间、商品链接、价格/库存 SKU 粒度和销量统计口径。原型分析消息中的 `analysisSource` 为可读摘要。
 
 
-## 代理推广 v1.0
+## 代理推广 v1.1
 
 以[代理推广流程](promotion-flow.md)为准。演示数据在账户中心键 `fashmaker-account-center-v1` 的可选 `promotion` 字段，旧数据首次读取用示例初始化。
 
 | 字段 / 控件 | 默认及规则 |
 | --- | --- |
-| role | customer 普通用户（默认） / promoter 正式推广员；从既有账户身份读取 |
-| rewards.customer / rewards.promoter | 100 / 200；非负安全整数，promoter > customer；旧配置转换为原实际奖励积分 |
+| role / roleName | customer 普通用户（默认）或代理级别 ID；roleName 记录结算时的级别名称，旧记录使用原身份名称 |
+| customerPoints / levels[] | 普通用户默认 100；级别含稳定 id、名称 name、奖励 points。内置 promoter「正式推广员」默认 200；名称 1–30 字且不重名；奖励为安全整数且高于 customerPoints |
+| agents[] | id、name（1–40 字）、email（必填有效，去首尾空格并小写后唯一）、levelId（必填，对应已有级别）；原型依邮箱匹配账户 |
 | ref / 昵称 / 邮箱 | 链接参数 ref 为个人邀请识别码；昵称去首尾空格后 1–40 字；虚构邮箱必填，最多 254 字，去首尾空格并小写；拒绝已有或重复邮箱 |
-| records[] | id、name、email、at（注册时间戳）、role、points、consumed、rechargeCents、ledgerId。邮箱仅用于本地查重；role/points 为结算快照 |
+| records[] | id、name、email、at（注册时间戳）、role、roleName、points、consumed、rechargeCents、ledgerId。邮箱仅用于本地查重；role/points 为结算快照 |
 | points / ledgerId | 注册时按 role 取对应的固定奖励积分；大于 0 时同次写入关联个人 invite_reward 流水，流水以 referralId 关联；0 时 ledgerId 为 null |
 | consumed / rechargeCents | 受邀人累计净消费积分 / 人民币累计实付充值净额（分）；新注册默认均为 0 |
 | 列表筛选 | 昵称、注册开始/结束日期（北京时间，含边界）、消费情况、充值情况；默认空查询、无日期限制、全部状态；0 为未发生，大于 0 为已发生 |

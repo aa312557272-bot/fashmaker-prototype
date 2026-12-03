@@ -36,8 +36,7 @@ function referralUrl() {
  return url.href;
 }
 function renderPromotion() {
- const {role,rewards,records} = api.promotion();
- const reward = rewards[role];
+ const {identity,records} = api.promotion();
  const earned = records.reduce((sum,row) => sum + row.points, 0);
  const active = records.filter(row => row.consumed > 0).length;
  const controls = [
@@ -49,8 +48,8 @@ function renderPromotion() {
  ].join('');
  $('accountBody').innerHTML = `
   <section class="ac-panel ac-referral">
-   <div><div class="ac-referral-role">${badge(promotionRoles[role],role==='promoter'?'gold':'')}</div>
-   <h2>每位有效注册奖励 <strong>${num(reward)}</strong> 积分</h2>
+   <div><div class="ac-referral-role">${badge(identity.name,identity.id==='customer'?'':'gold')}</div>
+   <h2>每位有效注册奖励 <strong>${num(identity.points)}</strong> 积分</h2>
    <p>奖励计入个人账户</p></div>
    <div class="ac-referral-link"><label for="refLink">专属邀请链接</label>
    <div><input id="refLink" readonly value="${E(referralUrl())}"><button id="copyReferral" class="ac-primary">复制邀请链接</button></div>
@@ -88,7 +87,7 @@ function drawPromotion(records) {
   .sort((a,b) => b.at-a.at);
  const headers = ['被邀请人','注册时间','结算身份','获得积分','累计净消费','累计实付充值'];
  $('refTable').innerHTML = `<div class="ac-table-wrap"><table class="ac-table"><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>
- ${rows.map(row => `<tr><td><b>${E(row.name)}</b></td><td>${stamp(row.at)}</td><td>${badge(promotionRoles[row.role])}</td>
+ ${rows.map(row => `<tr><td><b>${E(row.name)}</b></td><td>${stamp(row.at)}</td><td>${badge(row.roleName || promotionRoles[row.role])}</td>
  <td class="positive">${row.points?'+':''}${num(row.points)}</td>
  <td>${num(row.consumed)} 积分</td><td>¥${(row.rechargeCents/100).toFixed(2)}</td></tr>`).join('') ||
  `<tr><td colspan="6" class="ac-empty">${start>end?'开始日期须早于或等于结束日期':'暂无符合条件的邀请记录'}</td></tr>`}</tbody></table></div>
