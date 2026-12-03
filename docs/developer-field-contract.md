@@ -498,6 +498,10 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | 字段 | 口径 |
 | --- | --- |
 | `userId` | 稳定用户 ID，查账与调整目标键。用户名及邮箱用于展示、搜索和复核。 |
+| `registeredAt` | 用户注册成功时间，毫秒时间戳，按北京时间展示。 |
+| `role` | 用户当前身份，`user` 显示「普通用户」，`agent` 显示「代理员」。 |
+| `invitedCount` | 全历史成功注册且归因到该邀请人的去重用户数，非负整数，确认无记录时显示 0。 |
+| `referralPoints` | 因邀请他人注册而已入账的奖励积分之和，非负整数，确认无入账时显示 0。属于累计获得的一部分。 |
 | `earned` / `spent` / `balance` | 全历史正向入账之和 / 全历史业务扣费绝对值之和 / 当前可用积分。人工扣减仅影响余额。 |
 | `type` | `grant` 积分获得、`spend` 业务消费、`add` 人工增加、`deduct` 人工扣减。调整默认 `add`。 |
 | `featureCode` | 业务消费由服务端在记账时写入稳定功能标识。演示映射为 `product-video` 商品生视频、`detail-page` 商品详情长图、`product-suite` 商品套图、`ai-tryon` AI 换装、`batch-image` 批量生图、`outfit-separation` 穿搭分离、`graphic-notes` 图文笔记、`digital-human` 数字人口播、`viral-remix` 爆款复刻。旧流水缺失或无法识别时显示「未记录」，其他流水显示「—」。 |

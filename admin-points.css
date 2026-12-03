@@ -37,6 +37,11 @@ p,.muted{color:var(--muted)}
 #search{width:min(30vw,270px)}
 .table-scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:630px}
+#users table{min-width:1060px}
+.registration-time,.user-role,#users td:last-child{white-space:nowrap}
+.registration-time{font-variant-numeric:tabular-nums}
+.user-role{display:inline-block;padding:3px 8px;border-radius:6px;background:#f2f0f4;color:var(--muted);font-size:12px;font-weight:650}
+.user-role--agent{background:var(--tint);color:#542b9a}
 th,td{text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
 th:first-child,td:first-child{padding-left:20px}
 th{background:#f8f7fa;font-size:13px;color:var(--muted);white-space:nowrap}

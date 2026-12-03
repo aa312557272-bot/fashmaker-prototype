@@ -22,10 +22,26 @@ const demoFeatures = [
   'product-video', 'detail-page', 'batch-image', 'ai-tryon', 'product-suite', null,
   'outfit-separation', 'graphic-notes', 'digital-human', 'viral-remix', 'product-video', 'product-suite'
 ]
+// Historical referral totals for demo users, keyed by user ID.
+const referralSummaries = {
+  1601: { role: 'agent', invitedCount: 12, referralPoints: 600 },
+  1600: { invitedCount: 3, referralPoints: 150 },
+  1597: { role: 'agent', invitedCount: 8, referralPoints: 500 },
+  1595: { invitedCount: 2, referralPoints: 100 },
+  1591: { role: 'agent', invitedCount: 5, referralPoints: 250 }
+}
 const users = [
   '云岫服饰', '林间工作室', 'Studio Nami', '拾光衣橱', '西町选品', '青柚设计',
   '几何衣研社', 'Mori Studio', '春山商贸', '白昼服饰', '木棉买手店', 'Yun Studio'
-].map((name, index) => ({ id: 1601 - index, name, email: `studio${index + 1}@example.test` }))
+].map((name, index) => {
+  const id = 1601 - index
+  return {
+    id, name, email: `studio${index + 1}@example.test`,
+    registeredAt: Date.UTC(2026, 10, 20 - index, 2),
+    role: 'user', invitedCount: 0, referralPoints: 0,
+    ...referralSummaries[id]
+  }
+})
 const opening = [2500, 1200, 860, 300, 1800, 100, 1200, 400, 680, 540, 900, 500]
 const usage = [860, 940, 860, 120, 1260, 0, 400, 210, 400, 100, 300, 180]
 const pageSize = 8
@@ -41,7 +57,7 @@ function createDemo() {
     const day = 20 - index
     const entries = [{
       userId: user.id, type: 'grant', delta: opening[index], operator: '系统',
-      reason: '演示积分发放', time: Date.UTC(2026, 10, day, 2)
+      reason: '演示积分发放', time: user.registeredAt
     }]
     if (usage[index]) entries.push({
       userId: user.id, type: 'spend', delta: -usage[index], operator: '系统',
@@ -103,11 +119,15 @@ function renderUsers() {
   $('user-rows').innerHTML = matches.slice(page * pageSize, (page + 1) * pageSize).map((user) => `
     <tr><td><div class="identity"><span class="avatar" aria-hidden="true">${user.name[0]}</span><div>
     <strong>${user.name}</strong><span class="meta">ID ${user.id} · ${user.email}</span></div></div></td>
+    <td><span class="user-role user-role--${user.role}">${user.role === 'agent' ? '代理员' : '普通用户'}</span></td>
+    <td class="registration-time"><time datetime="${new Date(user.registeredAt).toISOString()}">${dates.format(user.registeredAt)}</time></td>
+    <td class="numeric">${format.format(user.invitedCount)}</td>
+    <td class="numeric">${format.format(user.referralPoints)}</td>
     <td class="numeric">${format.format(user.earned)}</td><td class="numeric">${format.format(user.spent)}</td>
     <td class="numeric balance">${format.format(user.balance)}</td><td>
     <button class="row-action" data-ledger="${user.id}" aria-label="查看 ${user.name} 的积分流水">流水</button>
     <button class="row-action" data-adjust="${user.id}" aria-label="调整 ${user.name} 的积分">调整</button></td></tr>
-  `).join('') || '<tr><td class="empty" colspan="5">没有符合条件的用户，请尝试修改搜索或余额筛选。</td></tr>'
+  `).join('') || '<tr><td class="empty" colspan="9">没有符合条件的用户，请尝试修改搜索或余额筛选。</td></tr>'
   $('row-count').textContent = `共 ${matches.length} 位用户 · 第 ${page + 1} / ${totalPages} 页`
   $('prev').disabled = page === 0
   $('next').disabled = page + 1 === totalPages
