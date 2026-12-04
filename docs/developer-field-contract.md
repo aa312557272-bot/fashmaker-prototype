@@ -579,3 +579,5 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 后台代理员名单的「邀请明细」按关联的邀请人账户 ID 查询，未关联的原型代理员显示空态。既有单账户演示记录默认归属 Ricky。明细字段为受邀人昵称、双方奖励积分、累计净消费积分、累计实付充值人民币及北京时间注册日期，按注册时间倒序。
 
 受邀人正奖励在同一次存储写入中进入 promotion.recipientLedger，使用 recipientLedgerId 关联记录；0 奖励时该 ID 为 null。旧记录无 recipientPoints 时显示为 0。
+
+代理级别新增 `membershipBps`（购买版本）、`creditsBps`（充值流量包），均为 0–10000 的整数基点（100 基点 = 1%），默认 0。比例编辑控件使用百分比，最多两位小数。每条邀请的可选 `cashOrders[]` 包含 id（订单唯一键）、referralId、type（membership / credits）、amountCents、rateBps、rewardCents、at。金额以人民币分存储，单笔 rewardCents 按 amountCents × rateBps ÷ 10000 四舍五入。累计总额由明细汇总，后台与代理推广读取同一份原型数据。线下结算。

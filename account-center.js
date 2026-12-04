@@ -35,6 +35,21 @@ function referralUrl() {
  url.search = new URLSearchParams({tab:'promotion', ref:api.referralCode});
  return url.href;
 }
+const cashYuan = new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY'});
+function renderCashRewards(records, identity) {
+ const {rows,totalCents} = api.cashRewards(records);
+ const money = cents => cashYuan.format(cents / 100);
+ const headers = ['被邀请人','订单类型','实付金额','奖励比例','现金奖励','订单时间'];
+ return `<section class="ac-panel ac-cash-rewards">
+  <header class="ac-panel-heading"><div><h2>现金奖励</h2>
+  <p>购买版本 ${(identity.membershipBps ?? 0)/100}% · 充值流量包 ${(identity.creditsBps ?? 0)/100}% · 线下结算</p></div>
+  <div class="ac-cash-total"><small>累计现金奖励</small><strong>${money(totalCents)}</strong></div></header>
+  <div class="ac-table-wrap"><table class="ac-table"><thead><tr>${headers.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(order=>`<tr><td>${E(order.name)}</td><td>${E(api.cashOrderTypes[order.type])}</td><td>${money(order.amountCents)}</td>
+  <td>${order.rateBps/100}%</td><td class="positive">${money(order.rewardCents)}</td><td>${stamp(order.at)}</td></tr>`).join('') ||
+  '<tr><td colspan="6" class="ac-empty">暂无现金奖励记录</td></tr>'}</tbody></table></div>
+ </section>`;
+}
 function renderPromotion() {
  const {identity,records} = api.promotion();
  const earned = records.reduce((sum,row) => sum + row.points, 0);
@@ -56,6 +71,7 @@ function renderPromotion() {
    <a id="tryReferral" href="${E(referralUrl())}">模拟受邀注册 ↗</a></div>
   </section>
   <div class="ac-summary">${stat('累计有效邀请',num(records.length),'已完成注册的受邀用户')}${stat('累计获得奖励',num(earned),'已入账的推广积分')}${stat('已消费人数',num(active),'累计净消费积分大于 0')}</div>
+  ${identity.id === 'customer' ? '' : renderCashRewards(records,identity)}
   <section class="ac-panel"><header class="ac-panel-heading"><div><h2>邀请记录</h2><p>按注册时间倒序展示 · 消费与充值为受邀用户累计数据</p></div></header>
    <div class="ac-filters">${controls}<button id="resetReferral">重置筛选</button></div><div id="refTable"></div>
   </section>`;

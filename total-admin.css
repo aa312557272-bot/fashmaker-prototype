@@ -27,3 +27,8 @@
 .promotion-wide-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .promotion-wide-dialog td{font-variant-numeric:tabular-nums}
 .promotion-wide-dialog td:last-child{white-space:nowrap}
+.promotion-cash{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.promotion-cash h3 strong{color:var(--purple);margin-left:8px;font-variant-numeric:tabular-nums}
+.promotion-cash details{margin-top:14px}.promotion-cash summary{cursor:pointer;color:var(--purple)}
+.promotion-cash form{max-width:320px}
+.promotion-settings dialog{max-height:calc(100dvh - 24px)}

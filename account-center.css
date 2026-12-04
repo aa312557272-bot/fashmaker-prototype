@@ -9,3 +9,7 @@
 .ac-referral p,.ac-referral-link label{color:#a1b9aa;margin:0;font-size:12px}
 .ac-referral-link{display:grid;gap:8px}.ac-referral-link>div{display:flex;gap:8px}.ac-referral-link input{width:0;flex:1;min-width:0}.ac-referral-link button{white-space:nowrap}.ac-referral-link a{color:#a8d9be;font-size:12px;justify-self:start;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1050px){.ac-referral{grid-template-columns:1fr;gap:16px}}
+.ac-cash-rewards{margin-bottom:20px}
+.ac-cash-total{display:grid;gap:4px;text-align:right;white-space:nowrap}
+.ac-cash-total small{color:#a1b9aa}
+.ac-cash-total strong{color:#5cd49b;font-size:23px;font-variant-numeric:tabular-nums}

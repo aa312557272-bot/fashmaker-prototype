@@ -62,6 +62,42 @@ api.agentInvitations = function(agentId) {
  return clone(state.records.filter(record => (record.inviterId ?? SELF) === accountId)
   .sort((a,b) => b.at - a.at));
 };
+const cashOrderTypes = {membership:'购买版本', credits:'充值流量包'};
+api.cashOrderTypes = Object.freeze(cashOrderTypes);
+api.cashRewards = function(records) {
+ const rows = records.flatMap(record => (record.cashOrders ?? []).map(order => ({...order, name:record.name})));
+ const totalCents = rows.reduce((sum,order) => sum + order.rewardCents,0);
+ return {rows:rows.sort((a,b)=>b.at-a.at),totalCents};
+};
+api.recordReferralPurchase = function(agentId, referralId, type, amountCents, orderId) {
+ if (!Object.hasOwn(cashOrderTypes,type)) throw Error('请选择订单类型');
+ if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw Error('实付金额须大于 0，最多两位小数');
+ if (!orderId) throw Error('缺少订单编号');
+ return save(data => {
+  const state = promotion(data);
+  const actor = workspace(data,'personal').members.find(member => member.id === SELF);
+  const agent = state.agents.find(entry => entry.id === agentId && entry.email === actor.email);
+  const record = state.records.find(entry => entry.id === referralId && (entry.inviterId ?? SELF) === actor.id);
+  if (!agent || !record) throw Error('该受邀用户不属于此代理员');
+  const duplicate = state.records.flatMap(entry=>entry.cashOrders ?? []).find(order=>order.id===orderId);
+  if (duplicate) {
+   if (duplicate.referralId !== referralId || duplicate.type !== type || duplicate.amountCents !== amountCents) throw Error('订单编号已存在');
+   return duplicate;
+  }
+  const level = state.levels.find(entry => entry.id === agent.levelId);
+  const rateBps = (type === 'membership' ? level.membershipBps : level.creditsBps) ?? 0;
+  const rewardCents = Number((BigInt(amountCents) * BigInt(rateBps) + 5000n) / 10000n);
+  const rechargeCents = record.rechargeCents + (type === 'credits' ? amountCents : 0);
+  if (!Number.isSafeInteger(rechargeCents) ||
+      !Number.isSafeInteger(api.cashRewards(state.records).totalCents + rewardCents)) throw Error('累计金额超出可用范围');
+  const order = {id:orderId,referralId,type,amountCents,rateBps,rewardCents,at:now()};
+  record.cashOrders ??= [];
+  record.cashOrders.push(order);
+  record.rechargeCents = rechargeCents;
+  data.promotion = state;
+  return order;
+ });
+};
 api.saveCustomerReward = function(points) {
  if (!Number.isSafeInteger(points) || points < 0) throw Error('请输入非负整数积分');
  return save(data => {
@@ -72,11 +108,14 @@ api.saveCustomerReward = function(points) {
   return points;
  });
 };
-api.saveAgentLevel = function({id, name, points, recipientPoints}) {
+api.saveAgentLevel = function({id, name, points, recipientPoints, membershipBps=0, creditsBps=0}) {
  name = name.trim();
  if (!name || name.length > 30) throw Error('请输入 1–30 字的级别名称');
  if (![points,recipientPoints].every(value => Number.isSafeInteger(value) && value >= 0)) {
   throw Error('两项奖励均须为非负整数积分');
+ }
+ if (![membershipBps,creditsBps].every(rate => Number.isInteger(rate) && rate >= 0 && rate <= 10000)) {
+  throw Error('现金奖励比例须为 0–100%，最多两位小数');
  }
  return save(data => {
   const state = promotion(data);
@@ -87,7 +126,7 @@ api.saveAgentLevel = function({id, name, points, recipientPoints}) {
   const existing = state.levels.find(level => level.id === id);
   if (id && !existing) throw Error('代理级别不存在');
   const level = existing || {id:uid('agent-level')};
-  Object.assign(level,{name,points,recipientPoints});
+  Object.assign(level,{name,points,recipientPoints,membershipBps,creditsBps});
   if (!existing) state.levels.push(level);
   data.promotion = state;
   return level;

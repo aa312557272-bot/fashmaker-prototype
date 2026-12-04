@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261204-dual-rewards">
+<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261204-cash-rewards">
 </head>
 <body>
 <header class="admin-top"><a class="admin-brand" href="total-admin.html"><span class="brand-mark">F</span><span>FashMaker<small>总后台</small></span></a><div class="top-actions"><span class="demo-badge">本地演示</span><a href="index.html">返回工作台 ↗</a></div></header>
@@ -19,11 +19,11 @@
  </section>
  <section class="promotion-block" aria-labelledby="level-heading">
   <header><h3 id="level-heading">代理级别</h3><button class="primary-link" id="add-level" type="button">新增级别</button></header>
-  <div class="promotion-table"><table><thead><tr><th scope="col">级别名称</th><th scope="col">邀请人奖励</th><th scope="col">新用户奖励</th><th scope="col">操作</th></tr></thead><tbody id="agent-levels"></tbody></table></div>
+  <div class="promotion-table"><table><thead><tr><th scope="col">级别名称</th><th scope="col">邀请人奖励</th><th scope="col">新用户奖励</th><th scope="col">购买版本比例</th><th scope="col">流量包比例</th><th scope="col">操作</th></tr></thead><tbody id="agent-levels"></tbody></table></div>
  </section>
  <section class="promotion-block" aria-labelledby="agent-heading">
   <header><h3 id="agent-heading">代理员</h3><button class="primary-link" id="add-agent" type="button">新增代理员</button></header>
-  <div class="promotion-table"><table><thead><tr><th scope="col">姓名</th><th scope="col">账户邮箱</th><th scope="col">所属级别</th><th scope="col">操作</th></tr></thead><tbody id="agent-list"></tbody></table></div>
+  <div class="promotion-table"><table><thead><tr><th scope="col">姓名</th><th scope="col">账户邮箱</th><th scope="col">所属级别</th><th scope="col">累计现金奖励</th><th scope="col">操作</th></tr></thead><tbody id="agent-list"></tbody></table></div>
  </section>
  <a class="promotion-preview" href="account-center.html?tab=promotion">查看账户中心 ↗</a>
  <dialog id="agent-invitations" class="promotion-wide-dialog" aria-labelledby="agent-invitations-title">
@@ -32,6 +32,21 @@
   <div class="promotion-table">
    <table><thead><tr><th scope="col">被邀请人</th><th scope="col">邀请人获积分</th><th scope="col">新用户获积分</th><th scope="col">累计净消费</th><th scope="col">累计实付充值</th><th scope="col">注册日期</th></tr></thead><tbody id="agent-invitation-rows"></tbody></table>
   </div>
+  <section aria-labelledby="agent-cash-title" class="promotion-cash">
+   <h3 id="agent-cash-title">累计现金奖励 <strong id="agent-cash-total"></strong></h3>
+   <p>金额以人民币显示，线下结算。</p>
+   <div class="promotion-table"><table><thead><tr><th scope="col">被邀请人</th><th scope="col">订单类型</th><th scope="col">实付金额</th><th scope="col">奖励比例</th><th scope="col">现金奖励</th><th scope="col">订单时间</th></tr></thead><tbody id="agent-cash-rows"></tbody></table></div>
+   <details id="purchase-demo">
+    <summary>录入模拟购买</summary>
+    <form id="purchase-form">
+     <label>被邀请人<select name="referralId" required></select></label>
+     <label>订单类型<select name="type"><option value="membership">购买版本</option><option value="credits">充值流量包</option></select></label>
+     <label>实付金额（元）<input name="amount" type="number" min="0.01" step="0.01" required></label>
+     <p class="promotion-error" role="status"></p>
+     <button class="primary-link" type="submit">记录模拟订单</button>
+    </form>
+   </details>
+  </section>
  </dialog>
  <dialog id="level-dialog" aria-labelledby="level-dialog-title">
   <form id="level-form">
@@ -39,6 +54,8 @@
    <label>级别名称<input name="name" required maxlength="30"></label>
    <label>邀请人奖励（积分）<input name="points" type="number" min="0" step="1" required></label>
    <label>新用户注册奖励（积分）<input name="recipientPoints" type="number" min="0" step="1" required></label>
+   <label>购买版本现金奖励比例（%）<input name="membershipRate" type="number" min="0" max="100" step="0.01" required></label>
+   <label>充值流量包现金奖励比例（%）<input name="creditsRate" type="number" min="0" max="100" step="0.01" required></label>
    <p class="promotion-error" role="status"></p>
    <footer><button type="button" data-close>取消</button><button class="primary-link" type="submit">保存级别</button></footer>
   </form>
@@ -54,6 +71,6 @@
   </form>
  </dialog>
 </section></main></div>
-<script src="account-store.js?v=20261204-dual-rewards"></script><script src="admin-promotion.js?v=20261204-dual-rewards"></script>
+<script src="account-store.js?v=20261204-cash-rewards"></script><script src="admin-promotion.js?v=20261204-cash-rewards"></script>
 </body>
 </html>

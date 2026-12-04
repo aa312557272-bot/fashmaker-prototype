@@ -6,7 +6,8 @@
  const {customer} = form.elements;
  const $ = id => document.getElementById(id);
  const levelForm = $('level-form'), agentForm = $('agent-form');
- let editingLevel;
+ const purchaseForm = $('purchase-form');
+ let editingLevel, activeAgent, purchaseId;
  const overviewNav = document.querySelector('.admin-nav a[href="total-admin.html"]');
  const promotionNav = document.getElementById('promotion-nav');
 
@@ -33,7 +34,7 @@
    edit.type = 'button';
    edit.textContent = '编辑';
    edit.onclick = () => openLevel(level);
-   return cellRow([level.name, level.points.toLocaleString('zh-CN')+' 积分', (level.recipientPoints ?? 0).toLocaleString('zh-CN')+' 积分', edit]);
+   return cellRow([level.name, level.points.toLocaleString('zh-CN')+' 积分', (level.recipientPoints ?? 0).toLocaleString('zh-CN')+' 积分', percent(level.membershipBps), percent(level.creditsBps), edit]);
   }));
   const rows = agents.map(agent => {
    const details = document.createElement('button');
@@ -41,11 +42,11 @@
    details.textContent = '邀请明细';
    details.setAttribute('aria-label', '查看 ' + agent.name + ' 的邀请明细');
    details.onclick = () => openInvitations(agent);
-   return cellRow([agent.name, agent.email, levels.find(level => level.id === agent.levelId).name, details]);
+   return cellRow([agent.name, agent.email, levels.find(level => level.id === agent.levelId).name, yuan.format(api.cashRewards(api.agentInvitations(agent.id)).totalCents / 100), details]);
   });
   if (!rows.length) {
    const empty = cellRow(['暂无代理员']);
-   empty.cells[0].colSpan = 4;
+   empty.cells[0].colSpan = 5;
    rows.push(empty);
   }
   $('agent-list').replaceChildren(...rows);
@@ -55,7 +56,17 @@
   hour:'2-digit', minute:'2-digit', hourCycle:'h23'
  });
  const yuan = new Intl.NumberFormat('zh-CN', {style:'currency',currency:'CNY'});
+ const percent = bps => ((bps ?? 0) / 100) + '%';
  function openInvitations(agent) {
+  activeAgent = agent;
+  purchaseId = crypto.randomUUID();
+  openForm(purchaseForm);
+  $('purchase-demo').open = false;
+  drawInvitations();
+  $('agent-invitations').showModal();
+ }
+ function drawInvitations() {
+  const agent = activeAgent;
   const invitations = api.agentInvitations(agent.id);
   $('agent-invitations-caption').textContent = `${agent.name} · ${agent.email} · 共 ${invitations.length} 条`;
   const rows = invitations.map(record => cellRow([
@@ -70,8 +81,42 @@
    rows.push(empty);
   }
   $('agent-invitation-rows').replaceChildren(...rows);
-  $('agent-invitations').showModal();
+  const cash = api.cashRewards(invitations);
+  $('agent-cash-total').textContent = yuan.format(cash.totalCents / 100);
+  const cashRows = cash.rows.map(order => cellRow([
+   order.name, api.cashOrderTypes[order.type], yuan.format(order.amountCents / 100),
+   percent(order.rateBps), yuan.format(order.rewardCents / 100), registrationDate.format(order.at)
+  ]));
+  if (!cashRows.length) {
+   const empty = cellRow(['暂无现金奖励记录']);
+   empty.cells[0].colSpan = 6;
+   cashRows.push(empty);
+  }
+  $('agent-cash-rows').replaceChildren(...cashRows);
+  $('purchase-demo').hidden = !invitations.length;
+  const select = purchaseForm.elements.referralId;
+  const selected = select.value;
+  select.replaceChildren(...invitations.map(record=>new Option(record.name,record.id)));
+  if (invitations.some(record=>record.id===selected)) select.value = selected;
  }
+ purchaseForm.onsubmit = event => {
+  event.preventDefault();
+  const fields = purchaseForm.elements;
+  const status = purchaseForm.querySelector('.promotion-error');
+  try {
+   const order = api.recordReferralPurchase(activeAgent.id, fields.referralId.value, fields.type.value,
+    Math.round(fields.amount.valueAsNumber * 100), purchaseId);
+   purchaseId = crypto.randomUUID();
+   fields.amount.value = '';
+   drawInvitations();
+   const index = api.promotion().agents.findIndex(agent=>agent.id===activeAgent.id);
+   $('agent-list').rows[index].cells[3].textContent = $('agent-cash-total').textContent;
+   status.textContent = '已记录 · 现金奖励 ' + yuan.format(order.rewardCents / 100);
+  } catch (error) {
+   status.textContent = error.message;
+  }
+ };
+
  function openForm(form) {
   form.reset();
   form.querySelector('.promotion-error').textContent = '';
@@ -83,6 +128,8 @@
   levelForm.elements.name.value = level?.name ?? '';
   levelForm.elements.points.value = level?.points ?? '';
   levelForm.elements.recipientPoints.value = level?.recipientPoints ?? 0;
+  levelForm.elements.membershipRate.value = (level?.membershipBps ?? 0) / 100;
+  levelForm.elements.creditsRate.value = (level?.creditsBps ?? 0) / 100;
   $('level-dialog').showModal();
  }
  function saveDialog(form, save) {
@@ -112,7 +159,9 @@
  }
  saveDialog(levelForm, fields => api.saveAgentLevel({
   id:editingLevel, name:fields.name.value, points:fields.points.valueAsNumber,
-  recipientPoints:fields.recipientPoints.valueAsNumber
+  recipientPoints:fields.recipientPoints.valueAsNumber,
+  membershipBps:Math.round(fields.membershipRate.valueAsNumber * 100),
+  creditsBps:Math.round(fields.creditsRate.valueAsNumber * 100)
  }));
  saveDialog(agentForm, fields => api.addAgent({
   name:fields.name.value, email:fields.email.value, levelId:fields.levelId.value
