@@ -29,7 +29,7 @@ function promotion(data) {
  if (saved?.levels) return saved;
  const legacy = data.ledger.find(entry => entry.id === 'personal-invite');
  const records = legacy ? [{
-  id: 'demo-lin', name: '林小夏', at: legacy.at, role: 'customer',
+  id: 'demo-lin', inviterId: SELF, name: '林小夏', at: legacy.at, role: 'customer',
   points: legacy.delta, consumed: 280, rechargeCents: 9900, ledgerId: legacy.id
  }] : [];
  const customerPoints = saved?.rewards?.customer ?? (saved?.rates ? saved.rates.customer * 10 : 100);
@@ -51,6 +51,16 @@ api.promotion = () => {
  const data = read(), state = promotion(data);
  const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
  return clone({...state, identity:promotionIdentity(state,actor.email)});
+};
+api.agentInvitations = function(agentId) {
+ const data = read(), state = promotion(data);
+ const agent = state.agents.find(entry => entry.id === agentId);
+ if (!agent) throw Error('代理员不存在');
+ const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
+ // Older demo records were all created from the single personal account.
+ const accountId = agent.email === actor.email ? actor.id : null;
+ return clone(state.records.filter(record => (record.inviterId ?? SELF) === accountId)
+  .sort((a,b) => b.at - a.at));
 };
 api.saveCustomerReward = function(points) {
  if (!Number.isSafeInteger(points) || points < 0) throw Error('请输入非负整数积分');
@@ -114,7 +124,7 @@ api.registerReferral = function(code, rawName, rawEmail) {
   const balance = data.ledger.filter(entry => entry.workspaceId === 'personal').reduce((sum, entry) => sum + entry.delta, 0);
   if (!Number.isSafeInteger(balance + points)) throw Error('奖励超过个人积分余额上限');
   const id = uid('referral'), at = now(), ledgerId = points ? 'personal-' + id : null;
-  const record = {id, name, email, at, role: identity.id, roleName: identity.name, points, consumed: 0, rechargeCents: 0, ledgerId};
+  const record = {id, inviterId: actor.id, name, email, at, role: identity.id, roleName: identity.name, points, consumed: 0, rechargeCents: 0, ledgerId};
   state.records.push(record);
   data.promotion = state;
   if (ledgerId) data.ledger.push({

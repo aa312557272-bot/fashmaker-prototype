@@ -35,15 +35,41 @@
    edit.onclick = () => openLevel(level);
    return cellRow([level.name, level.points.toLocaleString('zh-CN')+' 积分', edit]);
   }));
-  const rows = agents.map(agent => cellRow([
-   agent.name, agent.email, levels.find(level => level.id === agent.levelId).name
-  ]));
+  const rows = agents.map(agent => {
+   const details = document.createElement('button');
+   details.type = 'button';
+   details.textContent = '邀请明细';
+   details.setAttribute('aria-label', '查看 ' + agent.name + ' 的邀请明细');
+   details.onclick = () => openInvitations(agent);
+   return cellRow([agent.name, agent.email, levels.find(level => level.id === agent.levelId).name, details]);
+  });
   if (!rows.length) {
    const empty = cellRow(['暂无代理员']);
-   empty.cells[0].colSpan = 3;
+   empty.cells[0].colSpan = 4;
    rows.push(empty);
   }
   $('agent-list').replaceChildren(...rows);
+ }
+ const registrationDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit',
+  hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+ });
+ const yuan = new Intl.NumberFormat('zh-CN', {style:'currency',currency:'CNY'});
+ function openInvitations(agent) {
+  const invitations = api.agentInvitations(agent.id);
+  $('agent-invitations-caption').textContent = `${agent.name} · ${agent.email} · 共 ${invitations.length} 条`;
+  const rows = invitations.map(record => cellRow([
+   record.name, (record.points > 0 ? '+' : '') + record.points.toLocaleString('zh-CN'),
+   record.consumed.toLocaleString('zh-CN') + ' 积分',
+   yuan.format(record.rechargeCents / 100), registrationDate.format(record.at)
+  ]));
+  if (!rows.length) {
+   const empty = cellRow(['该代理员暂无邀请记录']);
+   empty.cells[0].colSpan = 5;
+   rows.push(empty);
+  }
+  $('agent-invitation-rows').replaceChildren(...rows);
+  $('agent-invitations').showModal();
  }
  function openForm(form) {
   form.reset();

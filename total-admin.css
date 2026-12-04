@@ -23,3 +23,7 @@
 .promotion-settings dialog label{display:grid;gap:5px;margin-top:14px}
 .promotion-settings dialog footer{display:flex;justify-content:flex-end;gap:8px}
 .promotion-settings .promotion-error{color:#9e2865;min-height:20px}
+.promotion-settings .promotion-wide-dialog{width:min(780px,calc(100% - 24px))}
+.promotion-wide-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.promotion-wide-dialog td{font-variant-numeric:tabular-nums}
+.promotion-wide-dialog td:last-child{white-space:nowrap}

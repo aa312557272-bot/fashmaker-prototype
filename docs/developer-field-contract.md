@@ -571,7 +571,9 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | customerPoints / levels[] | 普通用户默认 100；级别含稳定 id、名称 name、奖励 points。内置 promoter「正式推广员」默认 200；名称 1–30 字且不重名；奖励为安全整数且高于 customerPoints |
 | agents[] | id、name（1–40 字）、email（必填有效，去首尾空格并小写后唯一）、levelId（必填，对应已有级别）；原型依邮箱匹配账户 |
 | ref / 昵称 / 邮箱 | 链接参数 ref 为个人邀请识别码；昵称去首尾空格后 1–40 字；虚构邮箱必填，最多 254 字，去首尾空格并小写；拒绝已有或重复邮箱 |
-| records[] | id、name、email、at（注册时间戳）、role、roleName、points、consumed、rechargeCents、ledgerId。邮箱仅用于本地查重；role/points 为结算快照 |
+| records[] | id、inviterId（邀请人账户 ID）、name、email、at（注册时间戳）、role、roleName、points、consumed、rechargeCents、ledgerId。邮箱仅用于本地查重；role/points 为结算快照 |
 | points / ledgerId | 注册时按 role 取对应的固定奖励积分；大于 0 时同次写入关联个人 invite_reward 流水，流水以 referralId 关联；0 时 ledgerId 为 null |
 | consumed / rechargeCents | 受邀人累计净消费积分 / 人民币累计实付充值净额（分）；新注册默认均为 0 |
 | 列表筛选 | 昵称、注册开始/结束日期（北京时间，含边界）、消费情况、充值情况；默认空查询、无日期限制、全部状态；0 为未发生，大于 0 为已发生 |
+
+后台代理员名单的「邀请明细」按关联的邀请人账户 ID 查询，未关联的原型代理员显示空态。既有单账户演示记录默认归属 Ricky。明细字段为受邀人昵称、奖励积分、累计净消费积分、累计实付充值人民币及北京时间注册日期，按注册时间倒序。

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261203-agent-levels">
+<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261204-agent-invitations">
 </head>
 <body>
 <header class="admin-top"><a class="admin-brand" href="total-admin.html"><span class="brand-mark">F</span><span>FashMaker<small>总后台</small></span></a><div class="top-actions"><span class="demo-badge">本地演示</span><a href="index.html">返回工作台 ↗</a></div></header>
@@ -23,9 +23,16 @@
  </section>
  <section class="promotion-block" aria-labelledby="agent-heading">
   <header><h3 id="agent-heading">代理员</h3><button class="primary-link" id="add-agent" type="button">新增代理员</button></header>
-  <div class="promotion-table"><table><thead><tr><th scope="col">姓名</th><th scope="col">账户邮箱</th><th scope="col">所属级别</th></tr></thead><tbody id="agent-list"></tbody></table></div>
+  <div class="promotion-table"><table><thead><tr><th scope="col">姓名</th><th scope="col">账户邮箱</th><th scope="col">所属级别</th><th scope="col">操作</th></tr></thead><tbody id="agent-list"></tbody></table></div>
  </section>
  <a class="promotion-preview" href="account-center.html?tab=promotion">查看账户中心 ↗</a>
+ <dialog id="agent-invitations" class="promotion-wide-dialog" aria-labelledby="agent-invitations-title">
+  <header><h2 id="agent-invitations-title">邀请明细</h2><button type="button" data-close>关闭</button></header>
+  <p id="agent-invitations-caption"></p>
+  <div class="promotion-table">
+   <table><thead><tr><th scope="col">被邀请人</th><th scope="col">获得积分</th><th scope="col">累计净消费</th><th scope="col">累计实付充值</th><th scope="col">注册日期</th></tr></thead><tbody id="agent-invitation-rows"></tbody></table>
+  </div>
+ </dialog>
  <dialog id="level-dialog" aria-labelledby="level-dialog-title">
   <form id="level-form">
    <h2 id="level-dialog-title">新增代理级别</h2>
@@ -46,6 +53,6 @@
   </form>
  </dialog>
 </section></main></div>
-<script src="account-store.js?v=20261203-agent-levels"></script><script src="admin-promotion.js?v=20261203-agent-levels"></script>
+<script src="account-store.js?v=20261204-agent-invitations"></script><script src="admin-promotion.js?v=20261204-agent-invitations"></script>
 </body>
 </html>
