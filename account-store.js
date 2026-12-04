@@ -37,7 +37,7 @@ function promotion(data) {
  const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
  return {
   customerPoints,
-  levels: [{id:'promoter', name:'正式推广员', points:promoterPoints}],
+  levels: [{id:'promoter', name:'正式推广员', points:promoterPoints, recipientPoints:0}],
   agents: saved?.role === 'promoter' ? [{id:SELF, name:actor.name, email:actor.email, levelId:'promoter'}] : [],
   records: saved?.records ?? records
  };
@@ -45,7 +45,7 @@ function promotion(data) {
 function promotionIdentity(state, email) {
  const agent = state.agents.find(entry => entry.email === email);
  const level = state.levels.find(entry => entry.id === agent?.levelId);
- return level || {id:'customer',name:'普通用户',points:state.customerPoints};
+ return level || {id:'customer',name:'普通用户',points:state.customerPoints,recipientPoints:0};
 }
 api.promotion = () => {
  const data = read(), state = promotion(data);
@@ -72,10 +72,12 @@ api.saveCustomerReward = function(points) {
   return points;
  });
 };
-api.saveAgentLevel = function({id, name, points}) {
+api.saveAgentLevel = function({id, name, points, recipientPoints}) {
  name = name.trim();
  if (!name || name.length > 30) throw Error('请输入 1–30 字的级别名称');
- if (!Number.isSafeInteger(points)) throw Error('请输入整数积分');
+ if (![points,recipientPoints].every(value => Number.isSafeInteger(value) && value >= 0)) {
+  throw Error('两项奖励均须为非负整数积分');
+ }
  return save(data => {
   const state = promotion(data);
   if (points <= state.customerPoints) throw Error('代理级别奖励须高于普通用户');
@@ -85,7 +87,7 @@ api.saveAgentLevel = function({id, name, points}) {
   const existing = state.levels.find(level => level.id === id);
   if (id && !existing) throw Error('代理级别不存在');
   const level = existing || {id:uid('agent-level')};
-  Object.assign(level,{name,points});
+  Object.assign(level,{name,points,recipientPoints});
   if (!existing) state.levels.push(level);
   data.promotion = state;
   return level;
@@ -120,12 +122,20 @@ api.registerReferral = function(code, rawName, rawEmail) {
   }
   const actor = workspace(data, 'personal').members.find(member => member.id === SELF);
   const identity = promotionIdentity(state,actor.email);
-  const points = identity.points;
+  const points = identity.points, recipientPoints = identity.recipientPoints ?? 0;
   const balance = data.ledger.filter(entry => entry.workspaceId === 'personal').reduce((sum, entry) => sum + entry.delta, 0);
   if (!Number.isSafeInteger(balance + points)) throw Error('奖励超过个人积分余额上限');
   const id = uid('referral'), at = now(), ledgerId = points ? 'personal-' + id : null;
-  const record = {id, inviterId: actor.id, name, email, at, role: identity.id, roleName: identity.name, points, consumed: 0, rechargeCents: 0, ledgerId};
+  const recipientLedgerId = recipientPoints ? 'recipient-' + id : null;
+  const record = {id, inviterId: actor.id, name, email, at, role: identity.id, roleName: identity.name, points, recipientPoints, recipientLedgerId, consumed: 0, rechargeCents: 0, ledgerId};
   state.records.push(record);
+  if (recipientLedgerId) {
+   state.recipientLedger ??= [];
+   state.recipientLedger.push({
+    id:recipientLedgerId, recipientId:id, referralId:id, delta:recipientPoints,
+    type:'invite_reward', at
+   });
+  }
   data.promotion = state;
   if (ledgerId) data.ledger.push({
    id: ledgerId, workspaceId: 'personal', memberId: SELF, memberName: actor.name,

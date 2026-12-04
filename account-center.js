@@ -49,8 +49,8 @@ function renderPromotion() {
  $('accountBody').innerHTML = `
   <section class="ac-panel ac-referral">
    <div><div class="ac-referral-role">${badge(identity.name,identity.id==='customer'?'':'gold')}</div>
-   <h2>每位有效注册奖励 <strong>${num(identity.points)}</strong> 积分</h2>
-   <p>奖励计入个人账户</p></div>
+   <h2>每位有效注册，你获得 <strong>${num(identity.points)}</strong> 积分</h2>
+   <p>新用户注册奖励 ${num(identity.recipientPoints ?? 0)} 积分</p></div>
    <div class="ac-referral-link"><label for="refLink">专属邀请链接</label>
    <div><input id="refLink" readonly value="${E(referralUrl())}"><button id="copyReferral" class="ac-primary">复制邀请链接</button></div>
    <a id="tryReferral" href="${E(referralUrl())}">模拟受邀注册 ↗</a></div>
@@ -85,12 +85,12 @@ function drawPromotion(records) {
   (filters.status==='all'||(row.consumed>0)===(filters.status==='yes')) &&
   (filters.recharge==='all'||(row.rechargeCents>0)===(filters.recharge==='yes')))
   .sort((a,b) => b.at-a.at);
- const headers = ['被邀请人','注册时间','结算身份','获得积分','累计净消费','累计实付充值'];
+ const headers = ['被邀请人','注册时间','结算身份','邀请人获积分','新用户获积分','累计净消费','累计实付充值'];
  $('refTable').innerHTML = `<div class="ac-table-wrap"><table class="ac-table"><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>
  ${rows.map(row => `<tr><td><b>${E(row.name)}</b></td><td>${stamp(row.at)}</td><td>${badge(row.roleName || promotionRoles[row.role])}</td>
  <td class="positive">${row.points?'+':''}${num(row.points)}</td>
- <td>${num(row.consumed)} 积分</td><td>¥${(row.rechargeCents/100).toFixed(2)}</td></tr>`).join('') ||
- `<tr><td colspan="6" class="ac-empty">${start>end?'开始日期须早于或等于结束日期':'暂无符合条件的邀请记录'}</td></tr>`}</tbody></table></div>
+ <td>${num(row.recipientPoints ?? 0)}</td><td>${num(row.consumed)} 积分</td><td>¥${(row.rechargeCents/100).toFixed(2)}</td></tr>`).join('') ||
+ `<tr><td colspan="7" class="ac-empty">${start>end?'开始日期须早于或等于结束日期':'暂无符合条件的邀请记录'}</td></tr>`}</tbody></table></div>
  <footer class="ac-pagination"><span>共 ${rows.length} 条</span></footer>`;
 }
 function openReferralRegistration(code) {
@@ -99,13 +99,13 @@ function openReferralRegistration(code) {
  if (code !== api.referralCode) {
   $('detailBody').textContent = '邀请链接无效';
  } else {
-  $('detailBody').innerHTML = `<p>使用虚构昵称和邮箱模拟新用户注册，注册成功后发放演示积分。</p>
+  $('detailBody').innerHTML = `<p>使用虚构昵称和邮箱模拟注册。预计获得 ${num(api.promotion().identity.recipientPoints ?? 0)} 积分。</p>
    <form id="refRegister"><label for="refName">新用户昵称</label><input id="refName" required maxlength="40">
    <label for="refEmail">新用户演示邮箱</label><input id="refEmail" type="email" required maxlength="254" placeholder="new-user@example.com">
    <p class="ac-form-error" id="refError" role="status"></p><footer><button type="submit" class="ac-primary">模拟注册</button></footer></form>`;
   $('refRegister').onsubmit = async e => {
    e.preventDefault();
-   const submit = e.submitter;
+   const submit = e.currentTarget.querySelector('button[type=submit]');
    submit.disabled = true;
    try {
     const name = $('refName').value, email = $('refEmail').value;
@@ -115,7 +115,7 @@ function openReferralRegistration(code) {
     const url = new URL(location.href);
     url.searchParams.delete('ref');
     history.replaceState(null,'',url);
-    toast(`注册成功 · 邀请奖励 ${num(record.points)} 积分`);
+    toast(`注册成功 · 新用户获得 ${num(record.recipientPoints)} 积分，邀请人获得 ${num(record.points)} 积分`);
    } catch(error) {
     $('refError').textContent = error.message;
     submit.disabled = false;

@@ -33,7 +33,7 @@
    edit.type = 'button';
    edit.textContent = '编辑';
    edit.onclick = () => openLevel(level);
-   return cellRow([level.name, level.points.toLocaleString('zh-CN')+' 积分', edit]);
+   return cellRow([level.name, level.points.toLocaleString('zh-CN')+' 积分', (level.recipientPoints ?? 0).toLocaleString('zh-CN')+' 积分', edit]);
   }));
   const rows = agents.map(agent => {
    const details = document.createElement('button');
@@ -60,12 +60,13 @@
   $('agent-invitations-caption').textContent = `${agent.name} · ${agent.email} · 共 ${invitations.length} 条`;
   const rows = invitations.map(record => cellRow([
    record.name, (record.points > 0 ? '+' : '') + record.points.toLocaleString('zh-CN'),
+   (record.recipientPoints ?? 0).toLocaleString('zh-CN'),
    record.consumed.toLocaleString('zh-CN') + ' 积分',
    yuan.format(record.rechargeCents / 100), registrationDate.format(record.at)
   ]));
   if (!rows.length) {
    const empty = cellRow(['该代理员暂无邀请记录']);
-   empty.cells[0].colSpan = 5;
+   empty.cells[0].colSpan = 6;
    rows.push(empty);
   }
   $('agent-invitation-rows').replaceChildren(...rows);
@@ -81,6 +82,7 @@
   $('level-dialog-title').textContent = level ? '编辑代理级别' : '新增代理级别';
   levelForm.elements.name.value = level?.name ?? '';
   levelForm.elements.points.value = level?.points ?? '';
+  levelForm.elements.recipientPoints.value = level?.recipientPoints ?? 0;
   $('level-dialog').showModal();
  }
  function saveDialog(form, save) {
@@ -109,7 +111,8 @@
   button.onclick = () => button.closest('dialog').close();
  }
  saveDialog(levelForm, fields => api.saveAgentLevel({
-  id:editingLevel, name:fields.name.value, points:fields.points.valueAsNumber
+  id:editingLevel, name:fields.name.value, points:fields.points.valueAsNumber,
+  recipientPoints:fields.recipientPoints.valueAsNumber
  }));
  saveDialog(agentForm, fields => api.addAgent({
   name:fields.name.value, email:fields.email.value, levelId:fields.levelId.value
