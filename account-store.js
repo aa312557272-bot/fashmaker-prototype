@@ -67,7 +67,21 @@ api.cashOrderTypes = Object.freeze(cashOrderTypes);
 api.cashRewards = function(records) {
  const rows = records.flatMap(record => (record.cashOrders ?? []).map(order => ({...order, name:record.name})));
  const totalCents = rows.reduce((sum,order) => sum + order.rewardCents,0);
- return {rows:rows.sort((a,b)=>b.at-a.at),totalCents};
+ const settledCents = rows.reduce((sum,order)=>sum + (order.settledAt ? order.rewardCents : 0),0);
+ return {rows:rows.sort((a,b)=>b.at-a.at),totalCents,settledCents,pendingCents:totalCents-settledCents};
+};
+api.confirmReferralSettlement = function(agentId, orderId) {
+ return save(data => {
+  const state = promotion(data);
+  const actor = workspace(data,'personal').members.find(member=>member.id===SELF);
+  const agent = state.agents.find(entry=>entry.id===agentId && entry.email===actor.email);
+  const order = state.records.filter(record=>(record.inviterId ?? SELF)===actor.id)
+   .flatMap(record=>record.cashOrders ?? []).find(entry=>entry.id===orderId);
+  if (!agent || !order || order.rewardCents <= 0) throw Error('找不到可结算的现金奖励');
+  order.settledAt ??= now();
+  data.promotion = state;
+  return order;
+ });
 };
 api.recordReferralPurchase = function(agentId, referralId, type, amountCents, orderId) {
  if (!Object.hasOwn(cashOrderTypes,type)) throw Error('请选择订单类型');

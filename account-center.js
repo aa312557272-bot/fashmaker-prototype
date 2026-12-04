@@ -37,17 +37,23 @@ function referralUrl() {
 }
 const cashYuan = new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY'});
 function renderCashRewards(records, identity) {
- const {rows,totalCents} = api.cashRewards(records);
+ const {rows,totalCents,settledCents,pendingCents} = api.cashRewards(records);
  const money = cents => cashYuan.format(cents / 100);
- const headers = ['被邀请人','订单类型','实付金额','奖励比例','现金奖励','订单时间'];
+ const headers = ['被邀请人','订单类型','实付金额','奖励比例','现金奖励','订单时间','线下结算'];
  return `<section class="ac-panel ac-cash-rewards">
-  <header class="ac-panel-heading"><div><h2>现金奖励</h2>
-  <p>购买版本 ${(identity.membershipBps ?? 0)/100}% · 充值流量包 ${(identity.creditsBps ?? 0)/100}% · 线下结算</p></div>
-  <div class="ac-cash-total"><small>累计现金奖励</small><strong>${money(totalCents)}</strong></div></header>
+  <header class="ac-panel-heading"><div><h2>现金奖励与结算</h2>
+  <p>${identity.id === 'customer' ? '登记为代理员后，按所属级别计算现金奖励。' : '按受邀用户实付金额计奖，款项在线下结算。'}</p></div>
+  <div class="ac-cash-rates"><span>购买版本 <b>${(identity.membershipBps ?? 0)/100}%</b></span><span>充值流量包 <b>${(identity.creditsBps ?? 0)/100}%</b></span></div></header>
+  <dl class="ac-cash-summary">
+   <div><dt>已线下结算</dt><dd>${money(settledCents)}</dd></div>
+   <div><dt>待线下结算</dt><dd>${money(pendingCents)}</dd></div>
+   <div><dt>累计现金奖励</dt><dd>${money(totalCents)}</dd></div>
+  </dl>
   <div class="ac-table-wrap"><table class="ac-table"><thead><tr>${headers.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(order=>`<tr><td>${E(order.name)}</td><td>${E(api.cashOrderTypes[order.type])}</td><td>${money(order.amountCents)}</td>
-  <td>${order.rateBps/100}%</td><td class="positive">${money(order.rewardCents)}</td><td>${stamp(order.at)}</td></tr>`).join('') ||
-  '<tr><td colspan="6" class="ac-empty">暂无现金奖励记录</td></tr>'}</tbody></table></div>
+  <td>${order.rateBps/100}%</td><td class="positive">${money(order.rewardCents)}</td><td>${stamp(order.at)}</td>
+  <td>${order.settledAt ? badge('已结算') + '<br><small>' + stamp(order.settledAt) + '</small>' : badge(order.rewardCents > 0 ? '待结算' : '无奖励')}</td></tr>`).join('') ||
+  '<tr><td colspan="7" class="ac-empty">暂无现金奖励记录</td></tr>'}</tbody></table></div>
  </section>`;
 }
 function renderPromotion() {
@@ -71,7 +77,7 @@ function renderPromotion() {
    <a id="tryReferral" href="${E(referralUrl())}">模拟受邀注册 ↗</a></div>
   </section>
   <div class="ac-summary">${stat('累计有效邀请',num(records.length),'已完成注册的受邀用户')}${stat('累计获得奖励',num(earned),'已入账的推广积分')}${stat('已消费人数',num(active),'累计净消费积分大于 0')}</div>
-  ${identity.id === 'customer' ? '' : renderCashRewards(records,identity)}
+  ${renderCashRewards(records,identity)}
   <section class="ac-panel"><header class="ac-panel-heading"><div><h2>邀请记录</h2><p>按注册时间倒序展示 · 消费与充值为受邀用户累计数据</p></div></header>
    <div class="ac-filters">${controls}<button id="resetReferral">重置筛选</button></div><div id="refTable"></div>
   </section>`;

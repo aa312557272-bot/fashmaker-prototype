@@ -10,6 +10,9 @@
 .ac-referral-link{display:grid;gap:8px}.ac-referral-link>div{display:flex;gap:8px}.ac-referral-link input{width:0;flex:1;min-width:0}.ac-referral-link button{white-space:nowrap}.ac-referral-link a{color:#a8d9be;font-size:12px;justify-self:start;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1050px){.ac-referral{grid-template-columns:1fr;gap:16px}}
 .ac-cash-rewards{margin-bottom:20px}
-.ac-cash-total{display:grid;gap:4px;text-align:right;white-space:nowrap}
-.ac-cash-total small{color:#a1b9aa}
-.ac-cash-total strong{color:#5cd49b;font-size:23px;font-variant-numeric:tabular-nums}
+.ac-cash-rates{display:flex;flex-wrap:wrap;gap:8px 16px;color:#a1b9aa}
+.ac-cash-rates b{color:#dcf5e7;margin-left:4px}
+.ac-cash-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:16px 20px;border-bottom:1px solid var(--ac-line)}
+.ac-cash-summary dt{color:#a1b9aa;font-size:12px}
+.ac-cash-summary dd{margin:4px 0 0;font-size:clamp(16px,2vw,25px);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ac-cash-summary div:first-child dd{color:#5cd49b}

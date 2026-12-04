@@ -62,6 +62,7 @@
   purchaseId = crypto.randomUUID();
   openForm(purchaseForm);
   $('purchase-demo').open = false;
+  $('agent-settlement-status').textContent = '';
   drawInvitations();
   $('agent-invitations').showModal();
  }
@@ -83,13 +84,36 @@
   $('agent-invitation-rows').replaceChildren(...rows);
   const cash = api.cashRewards(invitations);
   $('agent-cash-total').textContent = yuan.format(cash.totalCents / 100);
-  const cashRows = cash.rows.map(order => cellRow([
-   order.name, api.cashOrderTypes[order.type], yuan.format(order.amountCents / 100),
-   percent(order.rateBps), yuan.format(order.rewardCents / 100), registrationDate.format(order.at)
-  ]));
+  $('agent-cash-settled').textContent = yuan.format(cash.settledCents / 100);
+  $('agent-cash-pending').textContent = yuan.format(cash.pendingCents / 100);
+  const cashRows = cash.rows.map(order => {
+   let settlement = order.settledAt ? '已结算 · ' + registrationDate.format(order.settledAt) : '无奖励';
+   if (!order.settledAt && order.rewardCents > 0) {
+    const confirmButton = document.createElement('button');
+    confirmButton.type = 'button';
+    confirmButton.textContent = '确认已线下结算';
+    confirmButton.onclick = () => {
+     if (!window.confirm(`确认已在线下结算 ${yuan.format(order.rewardCents / 100)}？`)) return;
+     const status = $('agent-settlement-status');
+     try {
+      api.confirmReferralSettlement(agent.id,order.id);
+      drawInvitations();
+      status.textContent = '已记录线下结算';
+      status.focus();
+     } catch (error) {
+      status.textContent = error.message;
+     }
+    };
+    settlement = confirmButton;
+   }
+   return cellRow([
+    order.name, api.cashOrderTypes[order.type], yuan.format(order.amountCents / 100),
+    percent(order.rateBps), yuan.format(order.rewardCents / 100), registrationDate.format(order.at), settlement
+   ]);
+  });
   if (!cashRows.length) {
    const empty = cellRow(['暂无现金奖励记录']);
-   empty.cells[0].colSpan = 6;
+   empty.cells[0].colSpan = 7;
    cashRows.push(empty);
   }
   $('agent-cash-rows').replaceChildren(...cashRows);

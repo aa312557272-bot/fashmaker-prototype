@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261204-cash-rewards">
+<title>总后台 · FashMaker</title><link rel="stylesheet" href="total-admin.css?v=20261204-offline-settlement">
 </head>
 <body>
 <header class="admin-top"><a class="admin-brand" href="total-admin.html"><span class="brand-mark">F</span><span>FashMaker<small>总后台</small></span></a><div class="top-actions"><span class="demo-badge">本地演示</span><a href="index.html">返回工作台 ↗</a></div></header>
@@ -34,8 +34,9 @@
   </div>
   <section aria-labelledby="agent-cash-title" class="promotion-cash">
    <h3 id="agent-cash-title">累计现金奖励 <strong id="agent-cash-total"></strong></h3>
-   <p>金额以人民币显示，线下结算。</p>
-   <div class="promotion-table"><table><thead><tr><th scope="col">被邀请人</th><th scope="col">订单类型</th><th scope="col">实付金额</th><th scope="col">奖励比例</th><th scope="col">现金奖励</th><th scope="col">订单时间</th></tr></thead><tbody id="agent-cash-rows"></tbody></table></div>
+   <p>已线下结算 <strong id="agent-cash-settled"></strong> · 待线下结算 <strong id="agent-cash-pending"></strong></p>
+   <p id="agent-settlement-status" role="status" tabindex="-1"></p>
+   <div class="promotion-table"><table><thead><tr><th scope="col">被邀请人</th><th scope="col">订单类型</th><th scope="col">实付金额</th><th scope="col">奖励比例</th><th scope="col">现金奖励</th><th scope="col">订单时间</th><th scope="col">线下结算</th></tr></thead><tbody id="agent-cash-rows"></tbody></table></div>
    <details id="purchase-demo">
     <summary>录入模拟购买</summary>
     <form id="purchase-form">
@@ -71,6 +72,6 @@
   </form>
  </dialog>
 </section></main></div>
-<script src="account-store.js?v=20261204-cash-rewards"></script><script src="admin-promotion.js?v=20261204-cash-rewards"></script>
+<script src="account-store.js?v=20261204-offline-settlement"></script><script src="admin-promotion.js?v=20261204-offline-settlement"></script>
 </body>
 </html>
