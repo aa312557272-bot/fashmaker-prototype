@@ -15,7 +15,7 @@
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围和点数。', skills],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
-    tools: ['数据接口管理','由开发团队维护 · 按数据平台管理接口，成本按批估算，与用户扣点分开计算。', tools],
+    tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
     prompts: ['提示词管理','所有 Agent 共用的规则。业务身份和具体任务在「Skill 管理」中配置。', prompts],
     users: ['用户安装管理','按用户分配 Skill，同一个用户在不同空间共享安装状态。', users],
     logs: ['调用日志与费用统计','按调用记录汇总用户实扣点数与模拟接口成本。', logs]
@@ -90,34 +90,29 @@
     const list = $('#toolChoices');
     const insert = $('#insertTools');
     const filter = $('#searchTools');
-    const token = id => `@接口(${id})`;
-    const label = tool => tool.name + (tool.enabled ? '' : ' · 停用');
+    const boxes = agent.toolboxes(config.tools);
+    const token = id => `@工具箱(${id})`;
     let start, end;
     function refresh() {
-      const {references, tools, error} = agent.resolveTools(textarea.value,config.tools);
+      const {references,platforms,tools,error} = agent.resolveTools(textarea.value,config.tools);
       const tags = $('#toolBindings');
-      tags.innerHTML = references.map(id => {
-        const tool = config.tools.find(t => t.id === id);
-        return `<button type="button" data-unbind="${esc(id)}" aria-label="移除引用 ${esc(tool?.name || id)}">${esc(tool ? label(tool) : id)} ×</button>`;
-      }).join('');
-      for (const button of tags.children) {
-        button.onclick = () => {
-          textarea.value = textarea.value.replaceAll(token(button.dataset.unbind),'');
-          refresh();
-          textarea.focus();
-        };
-      }
-      const plan = config.tools.filter(t => tools.includes(t.id));
-      const blocking = plan.some(t => !t.enabled);
+      tags.innerHTML = platforms.map(id => `<button type="button" data-unbind="${esc(id)}">${esc(id)} 工具箱 ×</button>`).join('') +
+        references.map(id => `<button type="button" data-legacy="${esc(id)}">旧接口 · ${esc(id)} ×</button>`).join('');
+      for (const button of tags.children) button.onclick = () => {
+        const marker = button.hasAttribute('data-legacy') ? `@接口(${button.dataset.legacy})` : token(button.dataset.unbind);
+        textarea.value = textarea.value.replaceAll(marker,'');
+        refresh();
+        textarea.focus();
+      };
       const note = $('#toolNote');
-      note.classList.toggle('warning',Boolean(error || blocking));
-      const prefix = references.length ? '新检索' : '默认接口';
-      note.textContent = error || `${prefix} · ${plan.map(label).join(' → ')}` +
-        (blocking ? '，接口停用期间无法新检索' : ` · 预计 ${money(plan.reduce((sum,t) => sum + t.cost,0))} / 批`) +
-        (references.includes('detail') && !references.includes('search') ? '（查详情前自动搜索商品）' : '') +
-        (!tools.includes('detail') ? '（无库存、起订量等详情字段）' : '');
+      note.classList.toggle('warning',Boolean(error || !platforms.length));
+      note.textContent = error || (platforms.length ? platforms.map(id => {
+        const items = boxes.get(id);
+        return `${id} · ${items.filter(t => t.enabled).length}/${items.length} 个接口已启用`;
+      }).join('，') + '。按需调用，按实际调用估算成本。' + (references.length ? '工具箱优先，旧接口标记不再单独调用。' : '')
+        : tools.length ? '沿用旧接口配置，选择工具箱后自动按需调用。' : '未引用工具箱，无法发起新的商品检索。');
       textarea.setCustomValidity(error);
-      return tools;
+      return {platforms,tools};
     }
     textarea.addEventListener('input',refresh);
     const selected = () => [...list.querySelectorAll('input:checked')].map(el => el.value);
@@ -134,13 +129,13 @@
     $('#pickTools').onclick = () => {
       start = textarea.selectionStart;
       end = textarea.selectionEnd;
-      const refs = agent.resolveTools(textarea.value,config.tools).references;
-      list.innerHTML = config.tools.map(t => `<label>
-        <input type="checkbox" value="${esc(t.id)}" ${t.enabled ? '' : 'disabled'}>
-        <span><b>${esc(t.name)}</b> <code>${esc(t.id)}</code>
-        <small>返回字段　${esc(t.fields)}</small></span>
-        <span>${!t.enabled ? badge('已停用',false) : refs.includes(t.id) ? badge('已引用') : ''} ${money(t.cost)} / 批</span>
-      </label>`).join('');
+      const refs = agent.resolveTools(textarea.value,config.tools).platforms;
+      list.innerHTML = [...boxes].map(([id,items]) => {
+        const active = items.filter(t => t.enabled).length;
+        return `<label><input type="checkbox" value="${esc(id)}" ${active && !refs.includes(id) ? '' : 'disabled'}>
+          <span><b>${esc(id)} 工具箱</b>　${badge(refs.includes(id) ? '已引用' : active + ' 个可用',active > 0)}
+          ${items.map(t => `<small>${esc(t.name)} · ${esc(t.fields)} · ${t.enabled ? money(t.cost)+'/批' : '已停用'}</small>`).join('')}</span></label>`;
+      }).join('');
       filter.value = '';
       filter.oninput();
       list.onchange();
@@ -174,8 +169,8 @@
 
 ## 3. 获取商品数据
 1. 用户只追问上批商品时，复用最近一次匹配的商品快照，说明数据范围。更换品类、调整筛选条件或要求刷新时重新检索。
-2. 使用 @接口(search) 按关键词查找候选，读取商品名称、主图、展示价和销量原文。保留可用的来源、链接与获取时间。
-3. 使用 @接口(detail) 核对候选的上架状态、库存、起订量和供应商。按货源标识关联同一商品，核对规格、单位与价格阶梯。
+2. 使用 @工具箱(1688) 按关键词查找候选，读取商品名称、主图、展示价和销量原文。保留可用的来源、链接与获取时间。
+3. 按需调用同一工具箱中的详情接口，核对候选的上架状态、库存、起订量和供应商。按货源标识关联同一商品，核对规格、单位与价格阶梯。
 4. 去除重复货源，保留同款不同供应商的报价。无法确认是否同一规格时分列展示，不合并数值。
 
 ## 4. 筛选与比较
@@ -211,7 +206,7 @@
       <div class="skill-meta"><div>
         <label>名称<input required maxlength="24" name="title" placeholder="例如，背包竞品分析" value="${esc(item?.name || '')}" ${builtIn ? 'readonly' : ''}></label>
         <label>功能说明 <small>展示在用户端卡片上</small><input required name="detail" maxlength="90" placeholder="简述这个 Skill 能帮助用户做什么" value="${esc(item?.detail || '')}"></label>
-        ${item ? '' : '<p class="draft-hint">已预填通用选品内容。请按业务需要修改下方的任务目标、接口引用、筛选规则和回复格式。</p>'}
+        ${item ? '' : '<p class="draft-hint">已预填通用选品内容。请按业务需要修改下方的任务目标、工具箱引用、筛选规则和回复格式。</p>'}
       </div><div>
         <b>Skill 封面</b><div id="coverPreview"></div>
         <input type="file" id="coverFile" accept="image/png,image/jpeg,image/webp" hidden>
@@ -219,7 +214,7 @@
         <small>建议 2:1 横图，支持 JPG、PNG、WebP</small>
       </div></div>
       <div class="bar toolBar"><label for="skillContent">Skill 内容 <small>支持 Markdown</small></label>
-        <button type="button" id="pickTools" aria-haspopup="dialog">＋ 引用接口</button></div>
+        <button type="button" id="pickTools" aria-haspopup="dialog">＋ 引用工具箱</button></div>
       <textarea id="skillContent" name="specific" required rows="16" spellcheck="false" placeholder="填写输入、执行步骤和输出要求">${esc(base.prompt)}</textarea>
       <div class="row" id="toolBindings"></div><p id="toolNote" aria-live="polite"></p>
       <p>保存后可在调试工作台预览全局提示词和本 Skill 内容。Demo 使用本地规则模拟回答。</p>
@@ -229,11 +224,11 @@
       <p>启用后才会出现在用户端。停用会隐藏所有入口，保留原安装关系和历史。</p>
       <button class="primary">保存配置</button></form>
       <dialog id="toolPicker" aria-labelledby="pickerTitle">
-        <h2 id="pickerTitle">引用数据接口</h2>
-        <p>从数据接口管理中选择，插入到光标位置。重复引用同一接口只关联一次。</p>
-        <input type="search" id="searchTools" aria-label="搜索接口" placeholder="搜索接口名称、标识或返回字段">
+        <h2 id="pickerTitle">引用平台工具箱</h2>
+        <p>选择平台即可使用其已启用的接口。每轮根据需求选择接口，无需逐个勾选。</p>
+        <input type="search" id="searchTools" aria-label="搜索接口" placeholder="搜索平台、接口或字段">
         <div id="toolChoices"></div>
-        <p id="noTools" hidden>没有匹配的接口，请尝试其他关键词。</p>
+        <p id="noTools" hidden>没有匹配的工具箱，请尝试其他关键词。</p>
         <footer class="row"><button type="button" id="cancelTools">取消</button>
           <button type="button" id="insertTools" class="primary">插入所选</button></footer>
       </dialog>`;
@@ -277,7 +272,7 @@
         window.scrollTo(0,0);
         return;
       }
-      const next = {...base, name, detail, prompt, tools: refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
+      const next = {...base, name, detail, prompt, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
         points: f.rate.valueAsNumber, enabled: f.enabled.checked, preload: f.preload.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;
@@ -309,7 +304,7 @@
       <button class="primary">运行调试</button> <a href="#agent-logs">查看日志 →</a>
       <p>单轮测试支持针织上衣、通勤背包和保温杯，可测试已停用的 Skill。接口开关实际生效。</p></form>
       <section><h2>执行结果</h2><div id="trace"><p>运行后查看当前 Skill、接口明细和模拟答复。</p></div>
-      <p>新检索接口　${skill.tools.map(id => esc(config.tools.find(t => t.id === id)?.name || id)).join(' → ')}</p>
+      <p>关联能力　${skill.platforms?.length ? esc(skill.platforms.join('、')) + ' 工具箱 · 按需调用' : skill.tools.map(id => esc(config.tools.find(t => t.id === id)?.name || id)).join(' → ')}</p>
       <details id="instructions"><summary>指令预览 · 不调用模型</summary>
         <p>全局提示词</p><pre>${esc(config.global)}</pre>
         <p>Skill 内容 · ${esc(skill.name)}</p><pre>${esc(skill.prompt)}</pre></details></section></div>`;
@@ -321,21 +316,16 @@
       accounts.recordAgent(agent.entry(skill,run,true));
       $('#trace').innerHTML = `${badge(run.status,run.status === '成功')}　${esc(skill.name)} · v${skill.version}
         <p>调试 0 点　正式执行 ${run.points} 点　接口成本 ${money(run.cost)}</p>
-        <p>${run.tools.map(t => esc(t.name) + (t.enabled ? '' : '（停用）')).join(' → ') || '未调用接口'}</p>
+        <p>${esc(run.reason)}</p><p>${run.tools.map(t => esc(t.name) + (t.enabled ? '' : '（停用）')).join(' → ') || '未调用接口'}</p>
         ${run.error ? '' : run.replies.map(r => `<pre>${esc([r.summary, r.text].filter(Boolean).join('\n'))}</pre>` +
           (r.offers?.length ? `<details><summary>查看商品字段</summary><pre>${esc(JSON.stringify(r.offers,null,2))}</pre></details>` : '')).join('')}`;
     };
   }
   function tools(body) {
-    const platforms = new Map();
-    for (const tool of config.tools) {
-      const platform = tool.platform || (['search','detail'].includes(tool.id) ? '1688' : '未分类');
-      if (!platforms.has(platform)) platforms.set(platform,[]);
-      platforms.get(platform).push(tool);
-    }
+    const platforms = agent.toolboxes(config.tools);
     body.innerHTML = `<form class="tool-list">
       ${[...platforms].map(([platform,items]) => `<details open>
-        <summary>${esc(platform)} <small>· ${items.length} 个接口</small></summary>
+        <summary>${esc(platform)} 工具箱 <small>· ${items.length} 个接口</small></summary>
         ${table(['接口名称','接口标识','返回字段','成本（分 / 批）','状态'],items.map(t => `<tr>
           <td><b>${esc(t.name)}</b></td><td><code>${esc(t.id)}</code></td><td>${esc(t.fields)}</td>
           <td><input name="${esc(t.id)}" aria-label="${esc(t.name)} 每批成本（分）" type="number" required min="0" max="9999" value="${t.cost}"></td>
