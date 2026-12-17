@@ -548,13 +548,15 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 
 ### 选品工作台与 Skill
 
-新增 Skill 枚举包括 `quote` 低价筛选、`trial` 小单试采、`cost` 首批货款、`supply` 库存核查、`volume` 销量排行、`sample` 拿样检查。共 10 个专项入口，自动识别单列。
+通用选品助手单列。安装标记为本机 localStorage 的 `fashmaker-sourcing-installed:<id>`，值为 1 表示已安装。首页仅列已安装专项，弹窗和 @ 菜单同时列出通用助手。
 
-左侧「选品 Skill」打开独立页面 `#skills`，输入框「自动识别」打开切换弹窗。页面列出找货、商品、竞品和数据分析等 10 个入口。返回保留当前会话与草稿。
+新增 Skill 枚举包括 `quote` 低价筛选、`trial` 小单试采、`cost` 首批货款、`supply` 库存核查、`volume` 销量排行、`sample` 拿样检查。前 10 个专项默认已安装。另有 supplier 供应商对照和 shortage 补货缺口，按需安装。
+
+左侧「选品 Skill」打开独立页面 `#skills`，输入框「选品助手」打开切换弹窗。页面列出找货、商品、竞品和数据分析等 10 个入口。返回保留当前会话与草稿。
 
 | 字段 / 状态 | 规则 |
 | --- | --- |
-| `skillId` | `auto` 自动识别（新任务及旧历史默认）、`sourcing` 1688 找货、`product` 商品分析、`competitor` 竞品分析、`data` 数据分析 |
+| `skillId` | `auto` 选品助手（通用，默认）、`sourcing` 1688 找货、`product` 商品分析、`competitor` 竞品分析、`data` 数据分析 |
 | 页面状态 | 首页输入框位于 Skill 卡片上方。点击卡片或发送成功进入对话。对话中切换 Skill 保留草稿和历史 |
 | 持久化 | 每轮成功发送时保存用户消息的 `skillId` 及对话最近的 `skillId`；浏览历史时恢复后者 |
 | 路由 | 分析 Skill 优先复用最近检索快照；新品类或筛选条件变更触发检索，有候选后可在同一轮追加分析回复 |

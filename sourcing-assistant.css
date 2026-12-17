@@ -132,3 +132,10 @@ body{display:grid;grid-template-columns:204px minmax(0,1fr)}
 #galleryCards .cover{box-sizing:border-box;min-height:160px;flex:none}
 #galleryCards button{min-width:0}
 #skillDialog{width:min(720px,calc(100% - 24px))}
+#galleryCards small{margin:auto 16px 14px;color:var(--muted)}
+#galleryCards .install{background:var(--accent);color:var(--bg);padding:5px 16px;border-radius:8px}
+#installStatus:not(:empty){margin-bottom:12px;color:var(--accent)}
+#chooseSkill{color:var(--accent)}
+#mentions{overflow:auto;max-height:22dvh;border:1px solid var(--edge);border-radius:10px;margin-bottom:8px}
+#mentions button{display:block;width:100%;border:0;text-align:left;background:transparent}
+#mentions button[aria-selected=true],#mentions button:hover{background:#294336;color:var(--accent)}

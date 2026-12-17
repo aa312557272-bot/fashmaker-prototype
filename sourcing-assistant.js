@@ -29,7 +29,7 @@
     ['大容量双层保温杯', ['售 680+ 件', '', '示例杯具供应商 C', '已下架', null, 680]]
   ]);
   const skills = [
-    { id: 'auto', name: '自动识别', detail: '描述你的采购需求，由助手识别找货或分析意图。', example: '找 40 元以内的针织上衣' },
+    { id: 'auto', name: '选品助手', detail: '描述你的采购需求，由助手识别找货或分析意图。', example: '找 40 元以内的针织上衣' },
     { id: 'sourcing', name: '1688 找货', detail: '按品类、预算、起订量和库存筛选候选货源。', example: '找 40 元以内的针织上衣' },
     { id: 'product', name: '商品分析', detail: '查看一款商品的报价、库存、起订量和拿样事项。', example: '分析第一个商品' },
     { id: 'competitor', name: '竞品分析', detail: '对比候选的上架状态、价格、库存与销量。', example: '分析通勤背包的竞品差异' },
@@ -39,7 +39,9 @@
     { id: 'cost', name: '首批货款', detail: '按起订量估算各款首批货款，比较资金占用。', example: '通勤背包' },
     { id: 'supply', name: '库存核查', detail: '核查库存能否满足起订量，标出缺货和未知项。', example: '通勤背包' },
     { id: 'volume', name: '销量排行', detail: '按展示销量下限排序，查看各款销售表现。', example: '通勤背包' },
-    { id: 'sample', name: '拿样检查', detail: '针对每款商品列出打样前需要核实的事项。', example: '通勤背包' }
+    { id: 'sample', name: '拿样检查', detail: '针对每款商品列出打样前需要核实的事项。', example: '通勤背包' },
+    { id: 'supplier', optional: true, name: '供应商对照', detail: '按货源列出供应商和起订条件。', example: '通勤背包' },
+    { id: 'shortage', optional: true, name: '补货缺口', detail: '计算现有库存距离起订量还差多少件。', example: '通勤背包' }
   ];
   let skillId = 'auto';
   let inConversation = false;
@@ -172,6 +174,9 @@
         label: (item) => `${item.listingStatus || '状态未知'} · 库存 ${stock(item)} · ${available(item) ? '满足起订' : '需核实可下单数量'}`
       },
       销量排行: { value: (item) => Number.isFinite(item.salesFloor) ? -item.salesFloor : null, label: (item) => `展示销量下限 ${item.salesFloor} 件` },
+      供应商对照: { label: (item) => `${item.supplier || '供应商未知'} · ${item.moq ?? '未知'} 件起订` },
+      补货缺口: { label: (item) => Number.isFinite(item.stock) && Number.isFinite(item.moq)
+        ? `起订缺口 ${Math.max(0, item.moq - item.stock)} 件` : '库存或起订量未知' },
       拿样检查: { label: (item) => item.risk || '请核对规格与样品' }
     };
     const report = reports[mode];
@@ -347,7 +352,7 @@
     closeGallery();
     const skill = skills.find((item) => item.id === skillId);
     $('welcome').hidden = inConversation;
-    $('chooseSkill').hidden = !inConversation;
+    hideMentions();
     $('chooseSkill').textContent = `${skill.name} ▾`;
     const destination = $(inConversation ? 'chatComposer' : 'homeComposer');
     if ($('composer').parentElement !== destination) destination.append($('composer'));
@@ -412,7 +417,15 @@
   $('composer').onsubmit = async (event) => {
     event.preventDefault();
     if (busy) return;
-    const question = $('question').value.trim();
+    let question = $('question').value.trim();
+    const mention = skills.find((skill) => isInstalled(skill) &&
+      ['@', '＠'].some((prefix) => question.startsWith(prefix + skill.name)));
+    if (mention) {
+      skillId = mention.id;
+      question = question.slice(mention.name.length + 1).trim();
+      input.value = question;
+      renderChat();
+    }
     if (!question && !images.length && !product) {
       $('notice').textContent = '请输入选品需求或添加附件。';
       return;
@@ -455,6 +468,14 @@
   };
 
   $('question').onkeydown = (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (!menu.hidden && ['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === 'Escape') hideMentions();
+      else if (event.key === 'Enter') menu.children[activeIndex].click();
+      else highlight(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       $('composer').requestSubmit();
@@ -471,6 +492,8 @@
     cost: ['首单要多少钱？', '货款估算', '¥32 × 20 件', '合计 ¥640', '核价 → 算货款 → 比成本'],
     supply: ['库存够下单吗？', '库存核对', '可用 1,500 件', '起订 20 件', '看库存 → 比起订 → 核缺口'],
     volume: ['哪些款卖得多？', '销量下限', '背包 5,200 件', '杯具 2,200 件', '读销量 → 排序 → 看热度'],
+    supplier: ['谁在供货？', '供应商对照', '供应商 A', '起订 20 件', '看货源 → 查供应商 → 核起订'],
+    shortage: ['还差多少件？', '库存缺口', '库存 0 件', '起订 10 件', '查库存 → 看起订 → 算缺口'],
     sample: ['拿样要查什么？', '检查清单', '拉链顺滑度', '肩带承重', '看款式 → 查风险 → 验样']
   };
 
@@ -506,6 +529,20 @@
     sample.append(element('b', title), element('div', first), element('div', second));
     cover.append(element('b', headline), sample, element('div', steps, 'steps'));
     button.prepend(cover);
+    const installed = isInstalled(skill);
+    button.append(element('small', installed ? '已安装' : '安装', installed ? 'installed' : 'install'));
+    if (!installed) {
+      button.setAttribute('aria-label', '安装 ' + skill.name);
+      button.onclick = () => {
+        try {
+          localStorage.setItem(installKey + skill.id, '1');
+          renderSkills();
+          $('installStatus').textContent = skill.name + ' 已安装，可点击卡片使用。';
+        } catch {
+          $('installStatus').textContent = '安装失败，请检查浏览器存储权限。';
+        }
+      };
+    }
     return button;
   }
 
@@ -524,9 +561,74 @@
     return button;
   }
 
-  $('galleryCards').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(galleryCard));
-  $('homeSkills').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(skillCard));
-  $('dialogSkills').replaceChildren(...skills.map(skillCard));
+  const installKey = 'fashmaker-sourcing-installed:';
+  function isInstalled(skill) {
+    if (!skill.optional) return true;
+    try {
+      return localStorage.getItem(installKey + skill.id) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function renderSkills() {
+    const available = skills.filter(isInstalled);
+    $('galleryCards').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(galleryCard));
+    $('homeSkills').replaceChildren(...available.filter(({ id }) => id !== 'auto').map(skillCard));
+    $('dialogSkills').replaceChildren(...available.map(skillCard));
+    if (!$('mentions').hidden) updateMentions();
+  }
+
+  const input = $('question');
+  const menu = $('mentions');
+  let activeIndex = 0;
+  function hideMentions() {
+    menu.hidden = true;
+    input.removeAttribute('aria-activedescendant');
+  }
+
+  function highlight(index) {
+    activeIndex = (index + menu.children.length) % menu.children.length;
+    Array.from(menu.children).forEach((option, i) => option.setAttribute('aria-selected', String(i === activeIndex)));
+    const active = menu.children[activeIndex];
+    input.setAttribute('aria-activedescendant', active.id);
+    active.scrollIntoView({ block: 'nearest' });
+  }
+
+  function updateMentions() {
+    const end = input.selectionStart;
+    const match = input.value.slice(0, end).match(/[@＠]([^@＠\n]*)$/);
+    if (!match || document.activeElement !== input) return hideMentions();
+    const term = match[1].trim().toLowerCase();
+    const matches = skills.filter((skill) => isInstalled(skill) && skill.name.toLowerCase().includes(term));
+    if (!matches.length) return hideMentions();
+    menu.replaceChildren(...matches.map((skill) => {
+      const option = element('button', skill.name);
+      option.type = 'button';
+      option.id = 'mention-' + skill.id;
+      option.setAttribute('role', 'option');
+      option.onmousedown = (event) => event.preventDefault();
+      option.onclick = () => {
+        input.setRangeText('', end - match[0].length, end, 'end');
+        skillId = skill.id;
+        renderChat();
+        hideMentions();
+        input.focus();
+      };
+      return option;
+    }));
+    menu.hidden = false;
+    highlight(0);
+  }
+
+  input.oninput = input.onclick = updateMentions;
+  input.onblur = () => setTimeout(() => {
+    if (!menu.contains(document.activeElement)) hideMentions();
+  }, 100);
+  window.addEventListener('storage', (event) => {
+    if (!event.key || event.key.startsWith(installKey)) renderSkills();
+  });
+  renderSkills();
   $('chooseSkill').onclick = () => $('skillDialog').showModal();
 
   function readImage(file) {
@@ -616,7 +718,7 @@
         option.onclick = () => {
           chat = item;
           inConversation = true;
-          skillId = skills.some((skill) => skill.id === item.skillId) ? item.skillId : 'auto';
+          skillId = skills.some((skill) => skill.id === item.skillId && isInstalled(skill)) ? item.skillId : 'auto';
           resetDraft();
           renderChat();
           dialog.close();
