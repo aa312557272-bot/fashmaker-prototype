@@ -77,6 +77,79 @@
       edit(body, all.find(s => s.id === btn.dataset.edit)));
     root.querySelectorAll('[data-run]').forEach(btn => btn.onclick = () => { selected = btn.dataset.run; });
   }
+  function toolEditor(textarea) {
+    const dialog = $('#toolPicker');
+    const list = $('#toolChoices');
+    const insert = $('#insertTools');
+    const filter = $('#searchTools');
+    const token = id => `@接口(${id})`;
+    const label = tool => tool.name + (tool.enabled ? '' : ' · 停用');
+    let start, end;
+    function refresh() {
+      const {references, tools, error} = agent.resolveTools(textarea.value,config.tools);
+      const tags = $('#toolBindings');
+      tags.innerHTML = references.map(id => {
+        const tool = config.tools.find(t => t.id === id);
+        return `<button type="button" data-unbind="${esc(id)}" aria-label="移除引用 ${esc(tool?.name || id)}">${esc(tool ? label(tool) : id)} ×</button>`;
+      }).join('');
+      for (const button of tags.children) {
+        button.onclick = () => {
+          textarea.value = textarea.value.replaceAll(token(button.dataset.unbind),'');
+          refresh();
+          textarea.focus();
+        };
+      }
+      const plan = config.tools.filter(t => tools.includes(t.id));
+      const blocking = plan.some(t => !t.enabled);
+      const note = $('#toolNote');
+      note.classList.toggle('warning',Boolean(error || blocking));
+      const prefix = references.length ? '新检索' : '模板默认';
+      note.textContent = error || `${prefix} · ${plan.map(label).join(' → ')}` +
+        (blocking ? '，接口停用期间无法新检索' : ` · 预计 ${money(plan.reduce((sum,t) => sum + t.cost,0))} / 批`) +
+        (references.includes('detail') && !references.includes('search') ? '（查详情前自动搜索商品）' : '') +
+        (!tools.includes('detail') ? '（无库存、起订量等详情字段）' : '');
+      textarea.setCustomValidity(error);
+      return tools;
+    }
+    textarea.addEventListener('input',refresh);
+    const selected = () => [...list.querySelectorAll('input:checked')].map(el => el.value);
+    list.onchange = () => {
+      const n = selected().length;
+      insert.textContent = n ? `插入所选（${n}）` : '插入所选';
+      insert.disabled = !n;
+    };
+    filter.oninput = () => {
+      const term = filter.value.trim().toLowerCase();
+      for (const row of list.children) row.hidden = !row.textContent.toLowerCase().includes(term);
+      $('#noTools').hidden = Boolean(list.querySelector('label:not([hidden])'));
+    };
+    $('#pickTools').onclick = () => {
+      start = textarea.selectionStart;
+      end = textarea.selectionEnd;
+      const refs = agent.resolveTools(textarea.value,config.tools).references;
+      list.innerHTML = config.tools.map(t => `<label>
+        <input type="checkbox" value="${esc(t.id)}" ${t.enabled ? '' : 'disabled'}>
+        <span><b>${esc(t.name)}</b> <code>${esc(t.id)}</code>
+        <small>返回字段　${esc(t.fields)}</small></span>
+        <span>${!t.enabled ? badge('已停用',false) : refs.includes(t.id) ? badge('已引用') : ''} ${money(t.cost)} / 批</span>
+      </label>`).join('');
+      filter.value = '';
+      filter.oninput();
+      list.onchange();
+      dialog.showModal();
+      filter.focus();
+    };
+    $('#cancelTools').onclick = () => dialog.close();
+    insert.onclick = () => {
+      const tokens = selected().map(token);
+      dialog.close();
+      textarea.setRangeText(tokens.join(' '),start,end,'end');
+      refresh();
+      textarea.focus();
+    };
+    refresh();
+    return refresh;
+  }
   function edit(body, item) {
     const builtIn = item?.id === 'auto';
     const templates = config.skills.filter(s => s.engine === s.id && s.id !== 'auto');
@@ -85,7 +158,7 @@
       <div class="skill-meta"><div>
         <label>名称<input required maxlength="24" name="title" placeholder="例如，背包竞品分析" value="${esc(item?.name || '')}" ${builtIn ? 'readonly' : ''}></label>
         <label>功能说明 <small>展示在用户端卡片上</small><input required name="detail" maxlength="90" placeholder="简述这个 Skill 能帮助用户做什么" value="${esc(item?.detail || '')}"></label>
-        ${item ? `<p>执行模板 · ${esc(item.mode)}　／　依赖商品搜索、商品详情</p>` :
+        ${item ? `<p>执行模板 · ${esc(item.mode)}</p>` :
           `<label>执行模板<select name="template">${options(templates,base.id)}</select></label>`}
       </div><div>
         <b>Skill 封面</b><div id="coverPreview"></div>
@@ -93,15 +166,27 @@
         <div class="row"><button type="button" id="uploadCover"></button><button type="button" id="resetCover">恢复默认</button></div>
         <small>建议 2:1 横图，支持 JPG、PNG、WebP</small>
       </div></div>
-      <label>Skill 内容 <small>仅供后台配置，支持 Markdown</small>
-        <textarea name="specific" required rows="10" spellcheck="false" placeholder="填写输入、执行步骤和输出要求">${esc(base.prompt)}</textarea></label>
+      <div class="bar toolBar"><label for="skillContent">Skill 内容 <small>支持 Markdown</small></label>
+        <button type="button" id="pickTools" aria-haspopup="dialog">＋ 引用接口</button></div>
+      <textarea id="skillContent" name="specific" required rows="10" spellcheck="false" placeholder="填写输入、执行步骤和输出要求">${esc(base.prompt)}</textarea>
+      <div class="row" id="toolBindings"></div><p id="toolNote" aria-live="polite"></p>
       <p>保存后可在调试工作台预览全局提示词与本 Skill 的内容。演示答复由执行模板生成。</p>
       <div class="row"><label>每次成功扣点（0 为免费）<input type="number" required min="0" max="9999" name="rate" value="${item?.points ?? 2}"></label>
         <label><input type="checkbox" name="enabled" ${item?.enabled !== false ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
         <label><input type="checkbox" name="preload" ${item?.preload ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 默认预装</label></div>
       <p>预装变更立即影响没有单独安装记录的用户。停用后所有用户均无法调用。</p>
-      <button class="primary">保存配置</button></form>`;
+      <button class="primary">保存配置</button></form>
+      <dialog id="toolPicker" aria-labelledby="pickerTitle">
+        <h2 id="pickerTitle">引用数据接口</h2>
+        <p>从数据接口管理中选择，插入到光标位置。重复引用同一接口只关联一次。</p>
+        <input type="search" id="searchTools" aria-label="搜索接口" placeholder="搜索接口名称、标识或返回字段">
+        <div id="toolChoices"></div>
+        <p id="noTools" hidden>没有匹配的接口，请尝试其他关键词。</p>
+        <footer class="row"><button type="button" id="cancelTools">取消</button>
+          <button type="button" id="insertTools" class="primary">插入所选</button></footer>
+      </dialog>`;
     const form = $('form'), f = form.elements, submit = $('form .primary');
+    const refreshTools = toolEditor(f.specific);
     let coverId = item?.coverId || null, draft = null;
     const template = () => item || templates.find(s => s.id === f.template.value);
     function preview() {
@@ -115,6 +200,7 @@
       f.template.onchange = () => {
         if (f.specific.value === previous) f.specific.value = template().prompt;
         previous = template().prompt;
+        refreshTools();
         preview();
       };
     }
@@ -149,7 +235,7 @@
         window.scrollTo(0,0);
         return;
       }
-      const next = {...template(), name, detail, prompt, coverId: draft ? crypto.randomUUID() : coverId,
+      const next = {...template(), name, detail, prompt, tools: refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
         points: f.rate.valueAsNumber, enabled: f.enabled.checked, preload: f.preload.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;
@@ -181,6 +267,7 @@
       <button class="primary">运行调试</button> <a href="#agent-logs">查看日志 →</a>
       <p>单轮测试支持针织上衣、通勤背包和保温杯，可测试已停用的 Skill。接口开关实际生效。</p></form>
       <section><h2>执行结果</h2><div id="trace"><p>运行后查看命中模板、接口明细和模拟答复。</p></div>
+      <p>新检索接口　${skill.tools.map(id => esc(config.tools.find(t => t.id === id)?.name || id)).join(' → ')}</p>
       <details id="instructions"><summary>指令预览 · 不调用模型</summary>
         <p>全局提示词</p><pre>${esc(config.global)}</pre>
         <p>Skill 内容 · ${esc(skill.name)}</p><pre>${esc(skill.prompt)}</pre></details></section></div>`;
@@ -202,7 +289,7 @@
       <fieldset><legend>${esc(t.name)} · ${t.id}</legend><p>返回字段　${esc(t.fields)}</p>
       <div class="row"><label>每批成本（分）<input name="${t.id}" type="number" required min="0" max="9999" value="${t.cost}"></label>
       <label><input type="checkbox" name="${t.id}On" ${t.enabled ? 'checked' : ''}> 启用</label></div></fieldset>`).join('')}
-      <p>新检索依赖两个接口，停用任意一个将阻止整批检索。复用对话中的商品做分析不再请求接口。</p>
+      <p>在 Skill 内容中点击「引用接口」选择启用项。停用会阻止依赖此接口的新检索，复用已有商品快照不调用接口。</p>
       <button class="primary">保存接口配置</button> <a href="#agent-debug">调试验证 →</a></form>`;
     $('form').onsubmit = e => {
       e.preventDefault();

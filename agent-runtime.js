@@ -42,7 +42,16 @@ window.AgentRuntime = (() => {
     { id: 'supplier', optional: true, name: '供应商对照', detail: '按货源列出供应商和起订条件。', example: '通勤背包' },
     { id: 'shortage', optional: true, name: '补货缺口', detail: '计算现有库存距离起订量还差多少件。', example: '通勤背包' }
   ];
-  function analyze(question, selected, attachments, previous) {
+  // Markdown references use stable registry IDs. The existing templates use both tools by default.
+  function resolveTools(prompt, registry) {
+    const references = [...new Set(Array.from(prompt.matchAll(/@接口\(([^()\n]*)\)/g), m => m[1]))];
+    const invalid = references.find(id => !registry.some(t => t.id === id));
+    const malformed = prompt.replace(/@接口\([^()\n]*\)/g,'').includes('@接口(');
+    const error = malformed || invalid !== undefined ? '接口引用无效，请删除错误标记并重新选择接口。' : '';
+    const tools = references.length ? [...new Set(['search',...references])] : ['search','detail'];
+    return {references,tools,error};
+  }
+  function analyze(question, selected, attachments, previous, withDetails) {
     const match = /上架|下架|库存|销量|销售|预算|单价|元以内|元以下|起订|首单|低价|最便宜|价格优先|小批量|试单|这些|这款|刚才|继续|上面/.test(question)
       && !/^(?:帮我)?(?:找|搜|换)/.test(question)
       ? catalog.find(({ key }) => key === previous?.category)
@@ -74,7 +83,8 @@ window.AgentRuntime = (() => {
     const image = window.FashDemoCatalog.samples.find((item) => group.aliases.test(item.name))?.img;
     const offers = group.items.map(([name, price, moq, risk]) => {
       const [salesLabel, activityLabel, supplier, listingStatus, stock, salesFloor] = demoDisplay.get(name);
-      return { name, price, moq, risk, image, imageIsIllustrative: true, priceLabel: `¥${price}`, salesLabel, activityLabel, supplier, listingStatus, stock, salesFloor };
+      const offer = {name, price, image, imageIsIllustrative: true, priceLabel: `¥${price}`, salesLabel, activityLabel, salesFloor};
+      return withDetails ? {...offer, moq, risk, supplier, listingStatus, stock} : offer;
     })
       .filter((item) => (maxPrice == null || item.price <= maxPrice) && (maxMoq == null || item.moq <= maxMoq)
         && (!listedOnly || item.listingStatus === '在售')
@@ -82,13 +92,15 @@ window.AgentRuntime = (() => {
       .sort((a, b) => {
         if (sort === 'stock') return (b.stock ?? -1) - (a.stock ?? -1);
         if (sort === 'sales') return b.salesFloor - a.salesFloor;
-        return sort === 'price' ? a.price - b.price : a.moq - b.moq;
+        return sort === 'price' ? a.price - b.price : withDetails ? a.moq - b.moq : 0;
       });
     const criteria = [maxPrice != null && `单价 ≤ ¥${maxPrice}`, maxMoq != null && `起订 ≤ ${maxMoq} 件`, listedOnly && '仅在售', minStock != null && `库存 ≥ ${minStock} 件`].filter(Boolean);
     const first = offers.find((item) => item.listingStatus === '在售' && item.stock >= item.moq);
     const priorities = { price: '低单价', moq: '低起订量', stock: '库存深度', sales: '展示销量下限' };
     const summary = `${group.key}${criteria.length ? ' · ' + criteria.join(' · ') : ''} · ${offers.length} 条示例货源`;
-    const text = first
+    const text = !withDetails && offers.length
+      ? '本次仅查询商品搜索，未获取上架状态、库存、起订量及供应商。'
+      : first
       ? `在已上架且示例库存满足起订量的候选中，按${priorities[sort]}可优先了解「${first.name}」。按示例单价和起订量估算，首批货款 ¥${Number((first.price * first.moq).toFixed(2))}。报价、运费、交期和混批条件需另行核实。`
       : offers.length
         ? '当前候选中暂无已确认上架且库存满足起订量的商品，建议先核实可下单状态和可用库存。'
@@ -111,7 +123,7 @@ window.AgentRuntime = (() => {
     const available = (item) => item.listingStatus === '在售' && Number.isFinite(item.stock)
       && Number.isFinite(item.moq) && item.stock >= item.moq;
     const reports = {
-      低价筛选: { value: (item) => item.price, label: (item) => `${price(item)} · ${item.moq} 件起订` },
+      低价筛选: { value: (item) => item.price, label: (item) => `${price(item)} · ${Number.isFinite(item.moq) ? item.moq + ' 件起订' : '起订量未知'}` },
       小单试采: { value: (item) => available(item) ? item.moq : null, label: (item) => `${item.moq} 件起订 · 库存 ${stock(item)}` },
       首批货款: {
         value: (item) => Number.isFinite(item.price) && Number.isFinite(item.moq) ? item.price * item.moq : null,
@@ -176,7 +188,8 @@ window.AgentRuntime = (() => {
     const canReuse = !product && !images.length && !refersToNewCategory && !updatesFilters;
     const followUp = canReuse && skill.engine !== 'sourcing'
       && analyzeResults(question, previous, specialized ? selectedMode : undefined);
-    const replies = followUp ? [followUp] : [analyze(question, product, images, previous)];
+    const withDetails = skill.tools.includes('detail');
+    const replies = followUp ? [followUp] : [analyze(question, product, images, previous, withDetails)];
     const result = replies[0];
     if (!followUp && result.offers.length && skill.engine !== 'sourcing') {
       const analysis = analyzeResults(question, result, specialized ? selectedMode : undefined);
@@ -184,9 +197,14 @@ window.AgentRuntime = (() => {
     }
 
     const searched = !followUp && Boolean(result.summary);
-    const tools = searched ? skill.tools.map(id => config().tools.find(tool => tool.id === id)) : [];
+    const registry = config().tools;
+    const tools = searched ? skill.tools.map(id => registry.find(t => t.id === id)).filter(Boolean) : [];
     const blocked = tools.find(tool => !tool.enabled);
-    const error = blocked ? blocked.name + '已停用' : '';
+    const needsDetails = searched && !withDetails && (result.listedOnly || result.minStock != null ||
+      result.maxMoq != null || result.sort === 'stock' || ['trial','cost','supply','shortage','supplier','sample'].includes(skill.engine));
+    const error = searched && tools.length !== skill.tools.length ? '引用的接口不存在'
+      : blocked ? blocked.name + '已停用'
+      : needsDetails ? '当前条件需要商品详情，请在 Skill 中引用该接口' : '';
     const success = !error && !replies.some(reply => reply.incomplete)
       && replies.some(reply => reply.offers?.length || reply.analysisMode);
     const status = error || (success ? '成功' : searched && !result.offers.length ? '无结果' : '待补充');
@@ -255,5 +273,5 @@ window.AgentRuntime = (() => {
       tools: run.tools.map(tool => tool.name)
     };
   }
-  return {config, save, key, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  return {config, save, key, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();

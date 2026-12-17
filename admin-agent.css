@@ -52,3 +52,22 @@
 #agentAdmin .coverThumb .cover {width:320px;height:160px;transform-origin:top left;transform:scale(.2);white-space:normal}
 #agentAdmin .skill-meta .row {margin-bottom:6px}
 @media(max-width:850px){#agentAdmin .skill-meta {grid-template-columns:minmax(0,1fr);gap:10px}}
+#agentAdmin .toolBar {margin-bottom:8px}
+#agentAdmin .toolBar label {margin:0}
+#agentAdmin #pickTools {background:var(--tint);border-color:#d9caef}
+#agentAdmin #skillContent {width:100%;display:block}
+#agentAdmin #toolBindings:not(:empty) {margin-top:10px;gap:6px}
+#agentAdmin #toolBindings button {font-size:12px;padding:5px 9px;background:var(--tint);border:0}
+#agentAdmin #toolNote.warning {color:#a44913}
+#agentAdmin #toolPicker {width:min(590px,94vw);border:1px solid var(--line);border-radius:18px;color:var(--ink);padding:24px;box-shadow:0 20px 72px #23143535}
+#agentAdmin #toolPicker::backdrop {background:#22193166}
+#agentAdmin #searchTools {width:100%}
+#agentAdmin #toolChoices {max-height:42vh;overflow:auto;margin:14px 0}
+#agentAdmin #toolChoices label:not([hidden]) {display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:14px;cursor:pointer}
+#agentAdmin #toolChoices label:has(:checked) {background:#f8f5ff;border-color:var(--purple)}
+#agentAdmin #toolChoices label:has(:disabled) {opacity:.65;cursor:default}
+#agentAdmin #toolChoices span:last-child {margin-left:auto;color:var(--muted);font-size:12px}
+#agentAdmin #toolChoices small {display:block;color:var(--muted);font-weight:400;margin-top:5px}
+#agentAdmin #toolChoices code {color:var(--purple);font-size:12px}
+#agentAdmin #toolPicker footer {justify-content:flex-end}
+#agentAdmin #toolChoices label[hidden] {display:none}
