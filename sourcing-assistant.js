@@ -33,7 +33,13 @@
     { id: 'sourcing', name: '1688 找货', detail: '按品类、预算、起订量和库存筛选候选货源。', example: '找 40 元以内的针织上衣' },
     { id: 'product', name: '商品分析', detail: '查看一款商品的报价、库存、起订量和拿样事项。', example: '分析第一个商品' },
     { id: 'competitor', name: '竞品分析', detail: '对比候选的上架状态、价格、库存与销量。', example: '分析通勤背包的竞品差异' },
-    { id: 'data', name: '数据分析', detail: '统计候选的报价区间、均价、库存和销量。', example: '分析通勤背包的价格、库存和销量数据' }
+    { id: 'data', name: '数据分析', detail: '统计候选的报价区间、均价、库存和销量。', example: '分析通勤背包的价格、库存和销量数据' },
+    { id: 'quote', name: '低价筛选', detail: '按单价从低到高排列，核对对应起订量。', example: '通勤背包' },
+    { id: 'trial', name: '小单试采', detail: '按起订量筛选可试单的在售商品。', example: '通勤背包' },
+    { id: 'cost', name: '首批货款', detail: '按起订量估算各款首批货款，比较资金占用。', example: '通勤背包' },
+    { id: 'supply', name: '库存核查', detail: '核查库存能否满足起订量，标出缺货和未知项。', example: '通勤背包' },
+    { id: 'volume', name: '销量排行', detail: '按展示销量下限排序，查看各款销售表现。', example: '通勤背包' },
+    { id: 'sample', name: '拿样检查', detail: '针对每款商品列出打样前需要核实的事项。', example: '通勤背包' }
   ];
   let skillId = 'auto';
   let inConversation = false;
@@ -153,6 +159,29 @@
     const money = (value) => `¥${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
     const price = (item) => item.priceLabel || (Number.isFinite(item.price) ? money(item.price) : '来源未提供');
     const stock = (item) => Number.isFinite(item.stock) ? `${item.stock.toLocaleString('zh-CN')} 件` : '来源未提供';
+    const available = (item) => item.listingStatus === '在售' && Number.isFinite(item.stock)
+      && Number.isFinite(item.moq) && item.stock >= item.moq;
+    const reports = {
+      低价筛选: { value: (item) => item.price, label: (item) => `${price(item)} · ${item.moq} 件起订` },
+      小单试采: { value: (item) => available(item) ? item.moq : null, label: (item) => `${item.moq} 件起订 · 库存 ${stock(item)}` },
+      首批货款: {
+        value: (item) => Number.isFinite(item.price) && Number.isFinite(item.moq) ? item.price * item.moq : null,
+        label: (item) => `${price(item)} × ${item.moq} 件，估算 ${money(item.price * item.moq)}（未计运费）`
+      },
+      库存核查: {
+        label: (item) => `${item.listingStatus || '状态未知'} · 库存 ${stock(item)} · ${available(item) ? '满足起订' : '需核实可下单数量'}`
+      },
+      销量排行: { value: (item) => Number.isFinite(item.salesFloor) ? -item.salesFloor : null, label: (item) => `展示销量下限 ${item.salesFloor} 件` },
+      拿样检查: { label: (item) => item.risk || '请核对规格与样品' }
+    };
+    const report = reports[mode];
+    if (report) {
+      const rows = report.value
+        ? offers.filter((item) => Number.isFinite(report.value(item))).sort((a, b) => report.value(a) - report.value(b))
+        : offers;
+      const lines = rows.map((item) => `${item.name} · ${report.label(item)}`);
+      return { ...base, text: lines.join('\n') || '本批暂无符合条件的候选，请核实来源数据或调整筛选条件。' };
+    }
     if (mode === '商品分析') {
       const ordinal = question.match(/第\s*(\d+|[一二三])\s*(?:个|件|款|条)/);
       const index = ordinal ? (Number(ordinal[1]) || '一二三'.indexOf(ordinal[1]) + 1) - 1 : -1;
@@ -393,7 +422,7 @@
     const previous = chat?.messages.findLast((message) => message.summary);
     const refersToNewCategory = catalog.some(({ key, aliases }) => key !== previous?.category && aliases.test(question));
     const selectedMode = skills.find((skill) => skill.id === skillId).name;
-    const specialized = ['product', 'competitor', 'data'].includes(skillId);
+    const specialized = !['auto', 'sourcing'].includes(skillId);
     const updatesFilters = /预算|元以内|元以下|起订|库存至少|库存不少于|只看在售|只看上架/.test(question);
     const canReuse = !product && !images.length && !refersToNewCategory && !updatesFilters;
     const followUp = canReuse && skillId !== 'sourcing'
@@ -436,7 +465,13 @@
     sourcing: ['按预算筛货', '采购条件', '单价 ≤ ¥40', '起订 ≤ 20 件', '输入需求 → 筛货 → 比价'],
     product: ['适合拿样吗？', '单品档案', '单价 ¥32', '库存 1,500 件', '选商品 → 看库存 → 核对风险'],
     competitor: ['哪款更有优势？', '同类报价', '轻量背包 ¥32', '通勤背包 ¥46', '比较报价 → 核对销量 → 选款'],
-    data: ['看懂价格分布', '样本概览', '均价 ¥45.33', '在售 2 / 3', '汇总样本 → 统计 → 解读']
+    data: ['看懂价格分布', '样本概览', '均价 ¥45.33', '在售 2 / 3', '汇总样本 → 统计 → 解读'],
+    quote: ['哪款报价低？', '报价排序', '¥32 / 件', '20 件起订', '核价 → 排序 → 看起订'],
+    trial: ['小批量试单', '起订门槛', '10 件起订', '核对库存', '查在售 → 看起订 → 试采'],
+    cost: ['首单要多少钱？', '货款估算', '¥32 × 20 件', '合计 ¥640', '核价 → 算货款 → 比成本'],
+    supply: ['库存够下单吗？', '库存核对', '可用 1,500 件', '起订 20 件', '看库存 → 比起订 → 核缺口'],
+    volume: ['哪些款卖得多？', '销量下限', '背包 5,200 件', '杯具 2,200 件', '读销量 → 排序 → 看热度'],
+    sample: ['拿样要查什么？', '检查清单', '拉链顺滑度', '肩带承重', '看款式 → 查风险 → 验样']
   };
 
   function showGallery(visible) {
@@ -465,7 +500,7 @@
   function galleryCard(skill) {
     const button = skillCard(skill);
     const [headline, title, first, second, steps] = covers[skill.id];
-    const cover = element('div', null, 'cover ' + skill.id);
+    const cover = element('div', null, 'cover cover-' + skill.id);
     cover.setAttribute('aria-hidden', 'true');
     const sample = element('div', null, 'sample');
     sample.append(element('b', title), element('div', first), element('div', second));

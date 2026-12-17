@@ -117,10 +117,18 @@ body{display:grid;grid-template-columns:204px minmax(0,1fr)}
 #galleryCards strong{font-size:17px;margin:15px 16px 4px}
 #galleryCards span{margin:0 16px 18px;font-size:13px}
 .cover{width:100%;display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:12px;padding:18px 14px 12px;color:#182734;background:linear-gradient(125deg,#f5fff9,#ace9ce 70%,#f8dfaa)}
-.cover.product{background:linear-gradient(135deg,#fffaf3,#ffd3ae)}
-.cover.competitor{background:linear-gradient(145deg,#f4faff,#aecbff)}
-.cover.data{background:linear-gradient(135deg,#fcf5ff,#d5bcff)}
+.cover-product{background:linear-gradient(135deg,#fffaf3,#ffd3ae)}
+.cover-competitor{background:linear-gradient(145deg,#f4faff,#aecbff)}
+.cover-data{background:linear-gradient(135deg,#fcf5ff,#d5bcff)}
 .cover>b{font-size:18px;letter-spacing:-.04em}
 .sample,.steps{background:#ffffffbf;border:1px solid white;border-radius:10px;padding:9px;font-size:12px;box-shadow:0 5px 16px #263b6015}
 .sample div{margin-top:4px}
 .steps{grid-column:1/-1;text-align:center;padding:5px;font-weight:600}
+
+.cover-quote,.cover-sample{background:linear-gradient(130deg,#fff7eb,#ffd6ce)}
+.cover-trial,.cover-volume{background:linear-gradient(130deg,#effaff,#a4dbe9)}
+.cover-cost{background:linear-gradient(130deg,#fff9df,#f6d491)}
+.cover-supply{background:linear-gradient(130deg,#ecf5ff,#bfc7ff)}
+#galleryCards .cover{box-sizing:border-box;min-height:160px;flex:none}
+#galleryCards button{min-width:0}
+#skillDialog{width:min(720px,calc(100% - 24px))}
