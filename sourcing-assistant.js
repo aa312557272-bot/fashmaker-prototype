@@ -28,6 +28,15 @@
     ['单手开盖随行杯', ['售 2200+ 件', '', '示例杯具供应商 B', '在售', 480, 2200]],
     ['大容量双层保温杯', ['售 680+ 件', '', '示例杯具供应商 C', '已下架', null, 680]]
   ]);
+  const skills = [
+    { id: 'auto', name: '自动识别', detail: '描述你的采购需求，由助手识别找货或分析意图。', example: '找 40 元以内的针织上衣' },
+    { id: 'sourcing', name: '1688 找货', detail: '按品类、预算、起订量和库存筛选候选货源。', example: '找 40 元以内的针织上衣' },
+    { id: 'product', name: '商品分析', detail: '查看一款商品的报价、库存、起订量和拿样事项。', example: '分析第一个商品' },
+    { id: 'competitor', name: '竞品分析', detail: '对比候选的上架状态、价格、库存与销量。', example: '分析通勤背包的竞品差异' },
+    { id: 'data', name: '数据分析', detail: '统计候选的报价区间、均价、库存和销量。', example: '分析通勤背包的价格、库存和销量数据' }
+  ];
+  let skillId = 'auto';
+  let inConversation = false;
   let chat = null;
   let images = [];
   let product = null;
@@ -66,7 +75,7 @@
 
   function lock(value) {
     busy = value;
-    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question']) {
+    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary']) {
       $(id).disabled = value;
     }
     renderDraft();
@@ -132,11 +141,11 @@
     ['数据分析', '分析这批商品的价格、库存和销量数据']
   ];
 
-  function analyzeResults(question, source) {
-    const mode = /竞品/.test(question) ? '竞品分析'
+  function analyzeResults(question, source, selectedMode) {
+    const mode = selectedMode || ( /竞品/.test(question) ? '竞品分析'
       : /数据分析|统计|均价|平均价|价格分布|分析.*数据/.test(question) ? '数据分析'
       : (/商品分析|分析第|分析这个|分析这款|分析单品/.test(question)
-        || (question.includes('分析') && source?.offers.some((item) => question.includes(item.name)))) ? '商品分析' : null;
+        || (question.includes('分析') && source?.offers.some((item) => question.includes(item.name)))) ? '商品分析' : null);
     if (!mode) return null;
     const base = { role: 'assistant', analysisMode: mode, analysisSource: source?.summary };
     const offers = source?.offers || [];
@@ -306,7 +315,24 @@
   }
 
   function renderChat() {
-    $('welcome').hidden = Boolean(chat);
+    const skill = skills.find((item) => item.id === skillId);
+    $('welcome').hidden = inConversation;
+    $('chooseSkill').hidden = !inConversation;
+    $('chooseSkill').textContent = `${skill.name} ▾`;
+    const destination = $(inConversation ? 'chatComposer' : 'homeComposer');
+    if ($('composer').parentElement !== destination) destination.append($('composer'));
+    const intro = $('chatIntro');
+    intro.hidden = !inConversation || Boolean(chat);
+    if (!intro.hidden) {
+      const example = element('button', skill.example);
+      example.type = 'button';
+      example.onclick = () => {
+        if (busy) return;
+        if (!$('question').value.trim()) $('question').value = skill.example;
+        $('question').focus();
+      };
+      intro.replaceChildren(element('h2', skill.name), element('p', skill.detail), example);
+    }
     $('messages').replaceChildren(...(chat?.messages || []).map((message) => {
       const node = element('article', null, `message ${message.role}`);
       node.append(element('span', message.role === 'user' ? '你' : '选品助手 · 示例分析', 'message-label'));
@@ -335,6 +361,8 @@
       button.onclick = () => {
         if (busy) return;
         if ($('question').value.trim()) return $('question').focus();
+        skillId = skills.find((skill) => skill.name === label).id;
+        renderChat();
         $('question').value = prompt;
         $('question').focus();
       };
@@ -363,17 +391,29 @@
     const user = { role: 'user', text: question, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
     const refersToNewCategory = catalog.some(({ key, aliases }) => key !== previous?.category && aliases.test(question));
-    const reply = (!product && !images.length && !refersToNewCategory && analyzeResults(question, previous))
-      || analyze(question, product, images, previous);
+    const selectedMode = skills.find((skill) => skill.id === skillId).name;
+    const specialized = ['product', 'competitor', 'data'].includes(skillId);
+    const updatesFilters = /预算|元以内|元以下|起订|库存至少|库存不少于|只看在售|只看上架/.test(question);
+    const canReuse = !product && !images.length && !refersToNewCategory && !updatesFilters;
+    const followUp = canReuse && skillId !== 'sourcing'
+      && analyzeResults(question, previous, specialized ? selectedMode : undefined);
+    const replies = followUp ? [followUp] : [analyze(question, product, images, previous)];
+    const result = replies[0];
+    if (!followUp && result.offers.length && skillId !== 'sourcing') {
+      const analysis = analyzeResults(question, result, specialized ? selectedMode : undefined);
+      if (analysis) replies.push(analysis);
+    }
     const next = {
       id: chat?.id || crypto.randomUUID(),
       title: chat?.title || (question || product?.name || '图片参考').slice(0, 60),
       updatedAt: Date.now(),
-      messages: [...(chat?.messages || []), user, reply]
+      skillId,
+      messages: [...(chat?.messages || []), { ...user, skillId }, ...replies]
     };
     try {
       await storage('readwrite', (store) => store.put(next));
       chat = next;
+      inConversation = true;
       resetDraft();
       renderChat();
     } catch {
@@ -391,13 +431,24 @@
     }
   };
 
-  document.querySelectorAll('.examples button').forEach((button) => {
+  function skillCard(skill) {
+    const button = element('button', null, 'skill-card');
+    button.type = 'button';
+    button.append(element('strong', skill.name), element('span', skill.detail));
     button.onclick = () => {
       if (busy) return;
-      $('question').value = button.textContent;
+      skillId = skill.id;
+      inConversation = true;
+      if ($('skillDialog').open) $('skillDialog').close();
+      renderChat();
       $('question').focus();
     };
-  });
+    return button;
+  }
+
+  $('homeSkills').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(skillCard));
+  $('dialogSkills').replaceChildren(...skills.map(skillCard));
+  $('openLibrary').onclick = $('chooseSkill').onclick = () => $('skillDialog').showModal();
 
   function readImage(file) {
     return new Promise((resolve, reject) => {
@@ -462,6 +513,8 @@
   $('productSearch').oninput = renderProducts;
   $('newChat').onclick = () => {
     chat = null;
+    skillId = 'auto';
+    inConversation = false;
     resetDraft();
     renderChat();
     $('question').focus();
@@ -483,6 +536,8 @@
         option.append(label);
         option.onclick = () => {
           chat = item;
+          inConversation = true;
+          skillId = skills.some((skill) => skill.id === item.skillId) ? item.skillId : 'auto';
           resetDraft();
           renderChat();
           dialog.close();
@@ -499,4 +554,5 @@
   document.querySelectorAll('[data-close]').forEach((button) => {
     button.onclick = () => button.closest('dialog').close();
   });
+  renderChat();
 })();

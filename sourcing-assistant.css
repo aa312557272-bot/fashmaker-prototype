@@ -75,3 +75,36 @@ dialog input{width:100%;padding:8px 10px;background:var(--bg);color:var(--text);
 .analysis-actions{display:flex;gap:6px;flex-wrap:wrap}
 .analysis-actions:not(:empty){margin-bottom:6px}
 .analysis-actions button{font-size:12px;padding:4px 8px}
+
+[hidden]{display:none!important}
+body{display:grid;grid-template-columns:204px minmax(0,1fr)}
+.workspace-nav{height:100dvh;padding:24px 16px;background:#101412;border-right:1px solid var(--edge)}
+.workspace-brand{display:block;color:var(--text);text-decoration:none;font-size:19px;font-weight:750;padding:4px 8px 24px}
+.workspace-brand small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:4px}
+.workspace-nav nav{display:grid;gap:8px}
+.workspace-nav button{cursor:pointer;text-align:left;padding:10px 12px;color:var(--text);background:transparent;border:1px solid var(--edge);border-radius:9px}
+.workspace-nav #newChat{background:#243d2e;border-color:#456a53;color:var(--accent)}
+.workspace-nav button:hover{border-color:var(--accent)}
+#homeComposer{margin-top:22px}
+#homeComposer .composer{width:100%;padding:16px;border-color:#496453}
+#chatComposer{flex-shrink:0}
+.skill-library{margin-top:32px}
+.skill-library h3{font-size:16px;margin:0 0 12px}
+.skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.skill-grid .skill-card{display:grid;gap:6px;text-align:left;min-width:0;padding:16px;background:var(--panel)}
+.skill-card strong{font-size:16px;color:var(--accent)}
+.skill-card span,.chat-intro p{color:var(--muted)}
+.chat-intro{width:min(900px,100%);margin:28px auto}
+.chat-intro p{margin:8px 0 14px}
+.history-drawer{margin:0 auto 0 0;border-radius:0 14px 14px 0}
+@media(max-width:680px){
+  body{display:block}
+  .workspace-nav{height:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .workspace-brand{padding:0;font-size:14px}
+  .workspace-brand small{display:none}
+  .workspace-nav nav{display:flex;gap:4px;flex-wrap:wrap}
+  .workspace-nav button{font-size:12px;padding:6px}
+  .sourcing{height:calc(100dvh - 48px)}
+  .skill-grid{gap:8px}
+  .skill-grid .skill-card{padding:10px}
+}
