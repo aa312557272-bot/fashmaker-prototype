@@ -10,8 +10,8 @@
   const metrics = items => `<div class="metrics">${items.map(([label,value]) =>
     `<div>${label}<strong>${value}</strong></div>`).join('')}</div>`;
   const table = (columns, rows) => `<div class="scroll"><table><thead><tr>${columns.map(col => `<th>${col}</th>`).join('')}</tr></thead>
-    <tbody>${rows || `<tr><td colspan="${columns.length}">还没有调用记录，去 <a href="#agent-debug">调试工作台</a> 试一次。</td></tr>`}</tbody></table></div>`;
-  let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '';
+    <tbody>${rows || `<tr><td colspan="${columns.length}">当前条件下暂无记录。</td></tr>`}</tbody></table></div>`;
+  let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '', logUser = '';
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围和点数。', skills],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
@@ -68,10 +68,18 @@
       `<tr><td><div class="row"><div class="coverThumb"></div><b>${esc(s.name)}</b> <small>v${s.version}</small></div></td>
         <td>${badge(s.enabled ? '已启用' : '已停用', s.enabled)}</td>
         <td>${s.id === 'auto' ? '系统内置' : s.preload ? '默认预装' : '按需安装'}</td>
-        <td><b>${s.points}</b> 点</td><td><button data-edit="${s.id}">编辑</button>
+        <td><b>${s.points}</b> 点</td><td>${s.id === 'auto' ? '' : `<button data-toggle="${s.id}">${s.enabled ? '停用' : '启用'}</button>`}<button data-edit="${s.id}">编辑</button>
         <a href="#agent-debug" data-run="${s.id}">调试</a></td></tr>`).join(''))}
       <p>按当前选择的 Skill 收费，一轮检索和分析合计只收一次。安装免费，未得到有效结果不扣点。</p></section>`;
     root.querySelectorAll('.coverThumb').forEach((node,i) => node.append(SkillCover.render(all[i])));
+    root.querySelectorAll('[data-toggle]').forEach(btn => btn.onclick = () => {
+      const skill = all.find(s => s.id === btn.dataset.toggle);
+      update(data => {
+        const target = data.skills.find(s => s.id === skill.id);
+        target.enabled = !target.enabled;
+        target.version++;
+      }, `「${skill.name}」已${skill.enabled ? '停用' : '启用'}`);
+    });
     $('#add').onclick = () => edit(body);
     root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () =>
       edit(body, all.find(s => s.id === btn.dataset.edit)));
@@ -216,9 +224,9 @@
       <div class="row" id="toolBindings"></div><p id="toolNote" aria-live="polite"></p>
       <p>保存后可在调试工作台预览全局提示词和本 Skill 内容。Demo 使用本地规则模拟回答。</p>
       <div class="row"><label>每次成功扣点（0 为免费）<input type="number" required min="0" max="9999" name="rate" value="${item?.points ?? 2}"></label>
-        <label><input type="checkbox" name="enabled" ${item?.enabled !== false ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
+        <label><input type="checkbox" name="enabled" ${item?.enabled ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
         <label><input type="checkbox" name="preload" ${item?.preload ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 默认预装</label></div>
-      <p>预装变更立即影响没有单独安装记录的用户。停用后所有用户均无法调用。</p>
+      <p>启用后才会出现在用户端。停用会隐藏所有入口，保留原安装关系和历史。</p>
       <button class="primary">保存配置</button></form>
       <dialog id="toolPicker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle">引用数据接口</h2>
@@ -367,20 +375,51 @@
     $('#remove').onclick = () => apply(false);
   }
   function logs(body) {
-    const records = (accounts.read().agentLogs || []).filter(r =>
-      (logFilter === 'all' || r.debug === (logFilter === 'debug')) && (!logSkill || r.skillId === logSkill)).reverse();
+    const data = accounts.read();
+    const all = data.agentLogs || [];
+    // Before userId was recorded all non-debug runs belonged to the demo's SELF account.
+    const owner = r => r.userId || accounts.SELF;
+    const users = new Map();
+    for (const r of all) if (!r.debug) users.set(owner(r),r.user);
+    for (const m of data.workspaces.flatMap(w => w.members)) {
+      if (m.status === 'active') users.set(m.id, m.name + ' · ' + m.email);
+    }
+    const records = all.filter(r =>
+      (logFilter === 'all' || r.debug === (logFilter === 'debug')) &&
+      (!logUser || (!r.debug && owner(r) === logUser)) &&
+      (!logSkill || r.skillId === logSkill)).reverse();
+    const usage = new Map();
+    for (const r of records) {
+      if (r.debug) continue;
+      const id = owner(r);
+      if (!usage.has(id)) usage.set(id,{count:0,success:0,points:0,skills:new Set()});
+      const row = usage.get(id);
+      row.count++;
+      row.success += Number(r.status === '成功');
+      row.points += r.points;
+      row.skills.add(r.skillId);
+    }
+    const summary = [...usage].sort((a,b) => b[1].count - a[1].count).map(([id,row]) =>
+      `<tr><td>${esc(users.get(id))}</td><td>${row.skills.size}</td><td><b>${row.count}</b> 次</td><td>${row.success} 次</td><td>${row.points} 点</td></tr>`).join('');
     const sum = key => records.reduce((total,r) => total + r[key],0);
     body.innerHTML = metrics([['调用次数',records.length],['成功次数',records.filter(r => r.status === '成功').length],
-      ['用户实扣点数',sum('points')],['接口成本（含调试）',money(sum('cost'))]]) +
-      `<section><div class="bar"><h2>调用明细</h2><div class="row">
+      ['用户实扣点数',sum('points')],['接口成本',money(sum('cost'))]]) +
+      `<section><div class="bar"><h2>调用筛选</h2><div class="row">
       <select id="filter" aria-label="调用来源">${options([{id:'all',name:'全部来源'},{id:'user',name:'用户调用'},{id:'debug',name:'后台调试'}],logFilter)}</select>
-      <select id="filterSkill" aria-label="按 Skill 筛选"><option value="">全部 Skill</option>${options(config.skills,logSkill)}</select></div></div>
+      <select id="filterUser" aria-label="按用户筛选" ${logFilter === 'debug' ? 'disabled' : ''}><option value="">全部用户</option>${options([...users].map(([id,name])=>({id,name})),logUser)}</select>
+      <select id="filterSkill" aria-label="按 Skill 筛选"><option value="">全部 Skill</option>${options(config.skills,logSkill)}</select>
+      <button id="resetFilters">重置</button></div></div>
+      ${logFilter === 'debug' ? '' : `<h2>用户使用统计</h2><p>按用户汇总当前筛选范围内的调用，包含未成功请求，排除后台调试。</p>
+      ${table(['用户','使用 Skill 数','调用次数','成功次数','实扣点数'],summary)}`}
+      <h2>调用明细</h2>
       ${table(['时间 / 调用 ID','用户 / 空间','Skill','执行状态','实扣','接口成本'], records.map(r => `<tr>
         <td><details><summary>${new Date(r.at).toLocaleString('zh-CN')}</summary><small>${esc(r.id)}<br>${esc(r.tools.join(' → ') || '未调用接口')}</small></details></td>
         <td>${r.debug ? '后台调试' : esc(r.user)}<br><small>${esc(r.space)}</small></td><td>${esc(r.name)} · v${r.version}</td>
         <td>${badge(r.status,r.status === '成功')}</td><td>${r.points} 点</td><td>${money(r.cost)}</td></tr>`).join(''))}
       <p>展开时间可核对调用 ID 和接口。费用为示例估算，历史记录按调用当时费率保留。</p></section>`;
-    $('#filter').onchange = e => { logFilter = e.target.value; render(); };
+    $('#filter').onchange = e => { logFilter = e.target.value; if (logFilter === 'debug') logUser = ''; render(); };
+    $('#filterUser').onchange = e => { logUser = e.target.value; render(); };
+    $('#resetFilters').onclick = () => { logUser = logSkill = ''; logFilter = 'all'; render(); };
     $('#filterSkill').onchange = e => { logSkill = e.target.value; render(); };
   }
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0,0); });

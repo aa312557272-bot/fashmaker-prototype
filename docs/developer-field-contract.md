@@ -606,7 +606,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | 字段 | 约束 |
 | --- | --- |
 | `skills[].id / engine / mode` | 系统 ID 或新增 UUID。新增和编辑不展示执行模板字段。新增使用通用演示规则 engine=auto、mode=选品助手，独立 ID 区分内置助手。既有 Skill 保留原分析模式 |
-| `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认启用、非预装。auto 固定名称、启用、内置 |
+| `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认停用、非预装，列表支持直接切换启停并递增版本。auto 固定名称、启用、内置 |
 | `points / version` | 成功单价 0–9999 整数点，默认 2，商品分析 3，竞品和数据分析 5。版本从 1 开始，保存编辑或变更关联提示词递增 |
 | `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。实际变更递增所有 Skill 版本，不改动专项内容 |
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 search 和 detail 两处引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
@@ -614,5 +614,6 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `skills[].tools` | 「引用接口」从配置 tools[] 多选，按光标位置写入 `@接口(search)`、`@接口(detail)`。从 Skill 正文提取工具 ID，按依赖去重后保存。无标记默认 search、detail。只有 search 时不取详情。只选 detail 自动补前置 search。停用项禁选，已有引用保留，未知或残缺标记阻止保存 |
 | `tools[]` | search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
-| `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
+| `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
+| 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。用户统计排除调试，按用户汇总调用、成功、去重 Skill 数及实扣点数 |
 | 对话 `billing` | 本轮最后一条助手消息附调用快照，回看不重算。旧对话可缺省。未交付不写消费流水 |

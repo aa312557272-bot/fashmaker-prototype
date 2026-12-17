@@ -213,7 +213,7 @@ api.recordAgent = entry => save(data => {
       type: 'consume', title: '选品助手 · ' + entry.name, delta: -entry.points, at: entry.at, demo: true
     });
   }
-  data.agentLogs.push({...entry, user: member.name, space: space.name});
+  data.agentLogs.push({...entry, userId: member.id, user: member.name, space: space.name});
 });
 window.FashAccountStore=api;
 window.addEventListener('storage',e=>{if(e.key===KEY)window.dispatchEvent(new Event('fashmaker-account-changed'))});
