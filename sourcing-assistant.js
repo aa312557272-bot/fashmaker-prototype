@@ -315,6 +315,7 @@
   }
 
   function renderChat() {
+    showGallery(false);
     const skill = skills.find((item) => item.id === skillId);
     $('welcome').hidden = inConversation;
     $('chooseSkill').hidden = !inConversation;
@@ -431,6 +432,39 @@
     }
   };
 
+  const covers = {
+    sourcing: ['按预算筛货', '采购条件', '单价 ≤ ¥40', '起订 ≤ 20 件', '输入需求 → 筛货 → 比价'],
+    product: ['适合拿样吗？', '单品档案', '单价 ¥32', '库存 1,500 件', '选商品 → 看库存 → 核对风险'],
+    competitor: ['哪款更有优势？', '同类报价', '轻量背包 ¥32', '通勤背包 ¥46', '比较报价 → 核对销量 → 选款'],
+    data: ['看懂价格分布', '样本概览', '均价 ¥45.33', '在售 2 / 3', '汇总样本 → 统计 → 解读']
+  };
+
+  function showGallery(visible) {
+    $('gallery').hidden = !visible;
+    $('conversation').hidden = visible;
+    $('chatComposer').hidden = visible;
+    $('openLibrary').setAttribute('aria-pressed', String(visible));
+    if (visible) $('goBack').focus();
+  }
+
+  $('openLibrary').onclick = () => showGallery(true);
+  $('goBack').onclick = () => {
+    showGallery(false);
+    $('question').focus();
+  };
+
+  function galleryCard(skill) {
+    const button = skillCard(skill);
+    const [headline, title, first, second, steps] = covers[skill.id];
+    const cover = element('div', null, 'cover ' + skill.id);
+    cover.setAttribute('aria-hidden', 'true');
+    const sample = element('div', null, 'sample');
+    sample.append(element('b', title), element('div', first), element('div', second));
+    cover.append(element('b', headline), sample, element('div', steps, 'steps'));
+    button.prepend(cover);
+    return button;
+  }
+
   function skillCard(skill) {
     const button = element('button', null, 'skill-card');
     button.type = 'button';
@@ -446,9 +480,10 @@
     return button;
   }
 
+  $('galleryCards').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(galleryCard));
   $('homeSkills').replaceChildren(...skills.filter(({ id }) => id !== 'auto').map(skillCard));
   $('dialogSkills').replaceChildren(...skills.map(skillCard));
-  $('openLibrary').onclick = $('chooseSkill').onclick = () => $('skillDialog').showModal();
+  $('chooseSkill').onclick = () => $('skillDialog').showModal();
 
   function readImage(file) {
     return new Promise((resolve, reject) => {

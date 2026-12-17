@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FashMaker · 选品助手</title>
-  <link rel="stylesheet" href="sourcing-assistant.css?v=20261217-skills">
+  <link rel="stylesheet" href="sourcing-assistant.css?v=20261217-gallery">
   <script defer src="prototype-catalog.js"></script>
-  <script defer src="sourcing-assistant.js?v=20261217-skills"></script>
+  <script defer src="sourcing-assistant.js?v=20261217-gallery"></script>
 </head>
 <body>
 <aside class="workspace-nav" aria-label="选品工作台">
   <a class="workspace-brand" href="index.html">FashMaker <small>返回创作工作台 ↗</small></a>
   <nav aria-label="选品导航">
     <button id="newChat" type="button">＋ 新任务</button>
-    <button id="openLibrary" type="button" aria-haspopup="dialog">Skill 库</button>
+    <button id="openLibrary" type="button" aria-controls="gallery">选品 Skill</button>
     <button id="historyBtn" type="button" aria-haspopup="dialog">历史对话</button>
   </nav>
 </aside>
@@ -22,6 +22,11 @@
     <h1>选品助手</h1>
     <small class="source-label">1688 货源 · 示例数据</small>
   </header>
+  <section id="gallery" hidden aria-labelledby="galleryTitle">
+    <button id="goBack" type="button">← 返回</button>
+    <h2 id="galleryTitle">选品 Skill</h2>
+    <div id="galleryCards"></div>
+  </section>
   <section id="conversation" class="conversation" aria-label="选品对话">
     <div id="welcome" class="welcome">
       <h2>你想找什么货？</h2>
@@ -55,7 +60,7 @@
   </div>
 </main>
 <dialog id="skillDialog" aria-labelledby="skillTitle">
-  <header><h2 id="skillTitle">Skill 库</h2><button type="button" data-close>关闭</button></header>
+  <header><h2 id="skillTitle">切换 Skill</h2><button type="button" data-close>关闭</button></header>
   <div id="dialogSkills" class="skill-grid"></div>
 </dialog>
 <dialog id="productDialog" aria-labelledby="productTitle">

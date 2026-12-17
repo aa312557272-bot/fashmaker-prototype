@@ -548,6 +548,8 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 
 ### 选品工作台与 Skill
 
+左侧「选品 Skill」打开独立页面，列出找货、商品、竞品和数据分析四个入口。返回保留当前会话与草稿。
+
 | 字段 / 状态 | 规则 |
 | --- | --- |
 | `skillId` | `auto` 自动识别（新任务及旧历史默认）、`sourcing` 1688 找货、`product` 商品分析、`competitor` 竞品分析、`data` 数据分析 |
