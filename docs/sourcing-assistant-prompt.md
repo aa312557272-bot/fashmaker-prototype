@@ -16,6 +16,8 @@
 
 ## Skill 内容
 
+[完整示例](skill-competitor-example.md)演示如何使用 search 和 detail 两个工具，核对候选数据并给出试单建议。
+
 在「Skill 管理」的新增或编辑页填写当前任务的 Markdown 内容。下面是可直接使用的竞品分析示例。
 
 ```markdown
