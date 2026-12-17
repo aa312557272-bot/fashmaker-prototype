@@ -73,3 +73,14 @@
 #agentAdmin #toolChoices label[hidden] {display:none}
 #agentAdmin .draft-hint {padding:12px 14px;border-radius:8px;background:var(--tint);color:#61448d;line-height:1.7}
 #agentAdmin #skillContent {max-height:70dvh}
+
+#agentAdmin .tool-list details {margin:0 0 16px}
+#agentAdmin .tool-list summary {font-size:16px}
+#agentAdmin .tool-list summary small {color:var(--muted);font-size:12px;font-weight:400}
+#agentAdmin .tool-list .scroll {margin:9px 0}
+#agentAdmin .tool-list :is(td,th) {padding:7px 10px}
+#agentAdmin .tool-list td:nth-child(3) {white-space:normal;min-width:145px}
+#agentAdmin .tool-list input[type=number] {width:82px;padding:5px 8px}
+#agentAdmin .tool-list label {margin:0;cursor:pointer;color:var(--muted)}
+#agentAdmin .tool-list input:checked + span {color:#167456}
+#agentAdmin .tool-list p {margin-bottom:0}

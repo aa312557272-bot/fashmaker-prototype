@@ -281,8 +281,8 @@ window.AgentRuntime = (() => {
 ## 8. 回答方式
 使用用户的语言，先给结论，再列依据、限制和必要的下一步。简单问题直接回答，复杂任务按本轮 Skill 的格式组织。只报告实际完成的操作。`,
     tools: [
-      {id: 'search', name: '1688 商品搜索', fields: '商品名、展示价、销量、主图', enabled: true, cost: 2},
-      {id: 'detail', name: '1688 商品详情', fields: '上架状态、起订量、库存、供应商', enabled: true, cost: 3}
+      {id: 'search', platform: '1688', name: '1688 商品搜索', fields: '商品名、展示价、销量、主图', enabled: true, cost: 2},
+      {id: 'detail', platform: '1688', name: '1688 商品详情', fields: '上架状态、起订量、库存、供应商', enabled: true, cost: 3}
     ],
     assignments: {},
     skills: skills.map(skill => ({

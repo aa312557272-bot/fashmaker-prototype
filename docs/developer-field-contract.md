@@ -612,7 +612,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 search 和 detail 两处引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
 | `skills[].tools` | 「引用接口」从配置 tools[] 多选，按光标位置写入 `@接口(search)`、`@接口(detail)`。从 Skill 正文提取工具 ID，按依赖去重后保存。无标记默认 search、detail。只有 search 时不取详情。只选 detail 自动补前置 search。停用项禁选，已有引用保留，未知或残缺标记阻止保存 |
-| `tools[]` | search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
+| `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
 | `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
 | 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。按 userId 与 skillId 组合分组，调试按 skillId 单独分组。单表展示次数、成功次数、实扣点数、接口成本及最近调用，点击次数展开原始明细 |

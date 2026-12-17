@@ -15,7 +15,7 @@
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围和点数。', skills],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
-    tools: ['数据接口管理','管理选品 Skill 引用的示例接口。成本按每批调用估算，独立于用户点数。', tools],
+    tools: ['数据接口管理','由开发团队维护 · 按数据平台管理接口，成本按批估算，与用户扣点分开计算。', tools],
     prompts: ['提示词管理','所有 Agent 共用的规则。业务身份和具体任务在「Skill 管理」中配置。', prompts],
     users: ['用户安装管理','按用户分配 Skill，同一个用户在不同空间共享安装状态。', users],
     logs: ['调用日志与费用统计','按调用记录汇总用户实扣点数与模拟接口成本。', logs]
@@ -327,12 +327,27 @@
     };
   }
   function tools(body) {
-    body.innerHTML = `<form><h2>1688 示例接口</h2>${config.tools.map(t => `
-      <fieldset><legend>${esc(t.name)} · ${t.id}</legend><p>返回字段　${esc(t.fields)}</p>
-      <div class="row"><label>每批成本（分）<input name="${t.id}" type="number" required min="0" max="9999" value="${t.cost}"></label>
-      <label><input type="checkbox" name="${t.id}On" ${t.enabled ? 'checked' : ''}> 启用</label></div></fieldset>`).join('')}
-      <p>在 Skill 内容中点击「引用接口」选择启用项。停用会阻止依赖此接口的新检索，复用已有商品快照不调用接口。</p>
-      <button class="primary">保存接口配置</button> <a href="#agent-debug">调试验证 →</a></form>`;
+    const platforms = new Map();
+    for (const tool of config.tools) {
+      const platform = tool.platform || (['search','detail'].includes(tool.id) ? '1688' : '未分类');
+      if (!platforms.has(platform)) platforms.set(platform,[]);
+      platforms.get(platform).push(tool);
+    }
+    body.innerHTML = `<form class="tool-list">
+      ${[...platforms].map(([platform,items]) => `<details open>
+        <summary>${esc(platform)} <small>· ${items.length} 个接口</small></summary>
+        ${table(['接口名称','接口标识','返回字段','成本（分 / 批）','状态'],items.map(t => `<tr>
+          <td><b>${esc(t.name)}</b></td><td><code>${esc(t.id)}</code></td><td>${esc(t.fields)}</td>
+          <td><input name="${esc(t.id)}" aria-label="${esc(t.name)} 每批成本（分）" type="number" required min="0" max="9999" value="${t.cost}"></td>
+          <td><label><input type="checkbox" name="${esc(t.id)}On" aria-label="启用 ${esc(t.name)}" ${t.enabled ? 'checked' : ''}> <span>${t.enabled ? '已启用' : '已停用'}</span></label></td>
+        </tr>`).join(''))}
+      </details>`).join('')}
+      <div class="row"><button class="primary">保存接口配置</button><a href="#agent-debug">调试验证 →</a></div>
+      <p>停用后，依赖该接口的新检索将暂停。已有商品快照仍可用于分析。</p></form>`;
+    $('form').onchange = ({target}) => {
+      if (target.type === 'checkbox') target.nextElementSibling.textContent = target.checked ? '已启用' : '已停用';
+    };
+    $('form').addEventListener('invalid',e => { e.target.closest('details').open = true; },true);
     $('form').onsubmit = e => {
       e.preventDefault();
       const f = e.target.elements;
