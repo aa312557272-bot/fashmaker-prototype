@@ -71,3 +71,5 @@
 #agentAdmin #toolChoices code {color:var(--purple);font-size:12px}
 #agentAdmin #toolPicker footer {justify-content:flex-end}
 #agentAdmin #toolChoices label[hidden] {display:none}
+#agentAdmin .draft-hint {padding:12px 14px;border-radius:8px;background:var(--tint);color:#61448d;line-height:1.7}
+#agentAdmin #skillContent {max-height:70dvh}
