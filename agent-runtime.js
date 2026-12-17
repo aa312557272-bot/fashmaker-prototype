@@ -193,6 +193,25 @@ window.AgentRuntime = (() => {
     const cost = error ? 0 : tools.reduce((sum, tool) => sum + tool.cost, 0);
     return { replies, status, tools, cost, error, points: success ? skill.points : 0 };
   }
+  const instructions = {
+    auto: ['识别找货、单品判断、竞品比较或统计需求，明确用户的硬性条件与排序偏好。按意图选择任务。','先概括条件和候选数量，再解释主要差异，最后给出下一步建议。'],
+    sourcing: ['提取品类、价格上限、起订量及库存门槛。检索后按商品去重，筛掉不满足硬性条件的候选。','展示商品卡片，逐款比较上架、展示价、库存和销量，给出优先询价对象及理由。'],
+    product: ['按名称或展示序号定位单品。多款未指定时先询问。核对同一规格的价格、库存与起订要求。','列出单品档案、可否试采、判断依据和拿样前需要供应商确认的问题。'],
+    competitor: ['至少需要两款同类商品。逐项比较上架状态、同规格报价、库存、销量和起订量。仅有一款时建议放宽条件。','给出对比表，按用户最关注的指标解释优势与取舍，并分别说明适合的采购场景。'],
+    data: ['对同口径报价计算区间和算术均值。分别统计在售、下架、缺货及未知数量。销量带加号时仅汇总下限。','列出每项指标的有效样本量和统计结果。结论限定在当前批次，说明缺失数据的影响。'],
+    quote: ['统一币种、规格和数量阶梯，将可比报价从低到高排列。分开列出无法比较的报价。','按价格列出商品、适用数量、起订量和低价成立的条件。'],
+    trial: ['核对在售状态、可用库存和起订量，筛出可满足起订量的货源，按起订量升序排列。','给出可试单清单、最低采购数量及需要确认的混批条件。'],
+    cost: ['核实起订量对应的单价，计算首批货款为单价乘以起订量。缺少对应报价时跳过计算。','列出单价、数量、首批货款及计算过程，注明运费等未计成本。'],
+    supply: ['将同一规格的可用库存与起订量比较。分别处理缺货、余量不足、足量和库存未知。','逐款给出库存、起订量、供货判断和需核实的事项。'],
+    volume: ['核对销量统计周期和单位，按可比较的销量下限降序排列，不把加号展示量当作精确销量。','保留销量原文，给出排名、统计口径和未纳入排名的原因。'],
+    sample: ['逐款识别材质、结构、尺寸、外观和使用风险，区分已知规格与待验证信息。','提供分商品的拿样清单，列出检查项、检查方法和需向供应商确认的问题。'],
+    supplier: ['匹配候选与供应商名称，核对对应报价、最小起订量、可用库存和交付条件。','分供应商列出可采购款式、试单门槛与待确认项，避免以单个报价推断履约能力。'],
+    shortage: ['使用同一规格和单位，按最大值 max(起订量 − 可用库存, 0) 计算缺口。缺任一项时标记未知。','逐款列出起订量、库存、缺口及建议补货数量，保留缺失字段说明。']
+  };
+  function initialContent(skill) {
+    const [steps, output] = instructions[skill.id];
+    return `## 输入\n读取用户本轮需求、同品类历史条件和最近一批授权商品数据。\n\n## 执行步骤\n${steps}\n\n## 输出要求\n${output}`;
+  }
   const key = 'fashmaker-agent-config-v1';
   const defaults = {
     global: '根据用户需求选择选品工具。仅使用授权数据，缺失字段标为未知，注明数据范围。',
@@ -204,7 +223,7 @@ window.AgentRuntime = (() => {
     skills: skills.map(skill => ({
       ...skill, mode: skill.name, engine: skill.id, enabled: true, preload: !skill.optional,
       points: ['competitor','data'].includes(skill.id) ? 5 : skill.id === 'product' ? 3 : 2,
-      tools: ['search','detail'], prompt: skill.detail, version: 1
+      tools: ['search','detail'], prompt: initialContent(skill), version: 1
     }))
   };
   function config() {

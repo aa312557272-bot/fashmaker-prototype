@@ -334,21 +334,6 @@
     }
   };
 
-  const covers = {
-    sourcing: ['按预算筛货', '采购条件', '单价 ≤ ¥40', '起订 ≤ 20 件', '输入需求 → 筛货 → 比价'],
-    product: ['适合拿样吗？', '单品档案', '单价 ¥32', '库存 1,500 件', '选商品 → 看库存 → 核对风险'],
-    competitor: ['哪款更有优势？', '同类报价', '轻量背包 ¥32', '通勤背包 ¥46', '比较报价 → 核对销量 → 选款'],
-    data: ['看懂价格分布', '样本概览', '均价 ¥45.33', '在售 2 / 3', '汇总样本 → 统计 → 解读'],
-    quote: ['哪款报价低？', '报价排序', '¥32 / 件', '20 件起订', '核价 → 排序 → 看起订'],
-    trial: ['小批量试单', '起订门槛', '10 件起订', '核对库存', '查在售 → 看起订 → 试采'],
-    cost: ['首单要多少钱？', '货款估算', '¥32 × 20 件', '合计 ¥640', '核价 → 算货款 → 比成本'],
-    supply: ['库存够下单吗？', '库存核对', '可用 1,500 件', '起订 20 件', '看库存 → 比起订 → 核缺口'],
-    volume: ['哪些款卖得多？', '销量下限', '背包 5,200 件', '杯具 2,200 件', '读销量 → 排序 → 看热度'],
-    supplier: ['谁在供货？', '供应商对照', '供应商 A', '起订 20 件', '看货源 → 查供应商 → 核起订'],
-    shortage: ['还差多少件？', '库存缺口', '库存 0 件', '起订 10 件', '查库存 → 看起订 → 算缺口'],
-    sample: ['拿样要查什么？', '检查清单', '拉链顺滑度', '肩带承重', '看款式 → 查风险 → 验样']
-  };
-
   function showGallery(visible) {
     $('gallery').hidden = !visible;
     $('conversation').hidden = visible;
@@ -373,14 +358,8 @@
   };
 
   function galleryCard(skill) {
-    const button = skillCard(skill);
-    const [headline, title, first, second, steps] = covers[skill.engine] || covers.sourcing;
-    const cover = element('div', null, 'cover cover-' + skill.engine);
-    cover.setAttribute('aria-hidden', 'true');
-    const sample = element('div', null, 'sample');
-    sample.append(element('b', title), element('div', first), element('div', second));
-    cover.append(element('b', headline), sample, element('div', steps, 'steps'));
-    button.prepend(cover);
+    const button = skillCard(skill, true);
+    button.prepend(SkillCover.render(skill));
     const installed = isInstalled(skill);
     button.append(element('small', installed ? '已安装' : '安装', installed ? 'installed' : 'install'));
     if (!installed) {
@@ -398,9 +377,10 @@
     return button;
   }
 
-  function skillCard(skill) {
+  function skillCard(skill, gallery = false) {
     const button = element('button', null, 'skill-card');
     button.type = 'button';
+    if (!gallery && skill.coverId) button.append(SkillCover.render(skill));
     button.append(element('strong', skill.name), element('span', skill.detail + ' · ' + skill.points + ' 点/次'));
     button.onclick = () => {
       if (busy) return;
@@ -424,8 +404,8 @@
   function renderSkills() {
     const available = skills.filter(isInstalled);
     $('galleryCards').replaceChildren(...skills.filter(skill => skill.enabled && skill.id !== 'auto').map(galleryCard));
-    $('homeSkills').replaceChildren(...available.filter(({ id }) => id !== 'auto').map(skillCard));
-    $('dialogSkills').replaceChildren(...available.map(skillCard));
+    $('homeSkills').replaceChildren(...available.filter(({ id }) => id !== 'auto').map(skill => skillCard(skill)));
+    $('dialogSkills').replaceChildren(...available.map(skill => skillCard(skill)));
     if (!$('mentions').hidden) updateMentions();
   }
 

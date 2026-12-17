@@ -42,3 +42,13 @@
   #agentAdmin :is(section,form,.metrics) {padding:14px}
   #agentAdmin .page-heading {flex-wrap:wrap}
 }
+#agentAdmin .skill-meta {display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:36px;align-items:start;margin:16px 0 20px}
+#agentAdmin .skill-editor small {font-size:12px;font-weight:400;color:var(--muted)}
+#agentAdmin .skill-editor label small {margin-left:8px}
+#agentAdmin .skill-editor textarea {background:#fcfbfe;font:14px/1.6 ui-monospace,monospace}
+#agentAdmin #coverPreview {margin:8px 0 12px;max-width:320px;border-radius:12px;overflow:hidden}
+#agentAdmin #coverPreview + input[hidden] {display:none}
+#agentAdmin .coverThumb {width:64px;height:32px;overflow:hidden;border-radius:6px}
+#agentAdmin .coverThumb .cover {width:320px;height:160px;transform-origin:top left;transform:scale(.2);white-space:normal}
+#agentAdmin .skill-meta .row {margin-bottom:6px}
+@media(max-width:850px){#agentAdmin .skill-meta {grid-template-columns:minmax(0,1fr);gap:10px}}
