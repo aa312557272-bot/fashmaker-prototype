@@ -198,6 +198,23 @@ api.registerReferral = function(code, rawName, rawEmail) {
   return record;
  });
 };
+api.recordAgent = entry => save(data => {
+  const space = workspace(data, entry.workspaceId);
+  const member = space.members.find(item => item.id === SELF && item.status === 'active');
+  if (!member) throw Error('空间成员不可用');
+  data.agentLogs ??= [];
+  if (data.agentLogs.some(item => item.id === entry.id)) return;
+  if (!Number.isSafeInteger(entry.points) || entry.points < 0) throw Error('点数无效');
+  if (entry.points) {
+    if (entry.debug || entry.status !== '成功' || api.balance(space.id) < entry.points) throw Error('无法扣点');
+    if (member.quota != null && api.usage(space.id, SELF) + entry.points > member.quota) throw Error('成员额度不足');
+    data.ledger.push({
+      id: entry.id, workspaceId: space.id, memberId: SELF, memberName: member.name, memberEmail: member.email,
+      type: 'consume', title: '选品助手 · ' + entry.name, delta: -entry.points, at: entry.at, demo: true
+    });
+  }
+  data.agentLogs.push({...entry, user: member.name, space: space.name});
+});
 window.FashAccountStore=api;
 window.addEventListener('storage',e=>{if(e.key===KEY)window.dispatchEvent(new Event('fashmaker-account-changed'))});
 })();

@@ -548,11 +548,11 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 
 ### 选品工作台与 Skill
 
-通用选品助手单列。安装标记为本机 localStorage 的 `fashmaker-sourcing-installed:<id>`，值为 1 表示已安装。首页仅列已安装专项，弹窗和 @ 菜单同时列出通用助手。
+通用选品助手单列。新安装关系以 Agent 配置为准，兼容旧标记 `fashmaker-sourcing-installed:<id>` 值 1。首页仅列已安装专项，弹窗和 @ 菜单同时列出通用助手。
 
 新增 Skill 枚举包括 `quote` 低价筛选、`trial` 小单试采、`cost` 首批货款、`supply` 库存核查、`volume` 销量排行、`sample` 拿样检查。前 10 个专项默认已安装。另有 supplier 供应商对照和 shortage 补货缺口，按需安装。
 
-左侧「选品 Skill」打开独立页面 `#skills`，输入框「选品助手」打开切换弹窗。页面列出找货、商品、竞品和数据分析等 10 个入口。返回保留当前会话与草稿。
+左侧「选品 Skill」打开独立页面 `#skills`，输入框「选品助手」打开切换弹窗。独立页面默认列出 12 个专项，其中 10 个已预装。返回保留当前会话与草稿。
 
 | 字段 / 状态 | 规则 |
 | --- | --- |
@@ -598,3 +598,18 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 代理级别新增 `membershipBps`（购买版本）、`creditsBps`（充值流量包），均为 0–10000 的整数基点（100 基点 = 1%），默认 0。比例编辑控件使用百分比，最多两位小数。每条邀请的可选 `cashOrders[]` 包含 id（订单唯一键）、referralId、type（membership / credits）、amountCents、rateBps、rewardCents、at。金额以人民币分存储，单笔 rewardCents 按 amountCents × rateBps ÷ 10000 四舍五入。累计总额由明细汇总，后台与代理推广读取同一份原型数据。线下结算。
 
 现金奖励订单可选字段 `settledAt` 为后台确认线下付款后的时间戳。正奖励且缺少该字段为待结算，存在该字段为已结算；0 奖励显示无奖励。重复确认保留首次时间，累计奖励 = 已结算 + 待结算。
+
+## 总后台 Agent 管理
+
+[流程与验收](admin-agent-flow.md) · 前后台同源共享 localStorage 的 `fashmaker-agent-config-v1`。仅模拟配置，默认 1 个通用助手、10 个预装、2 个按需专项。
+
+| 字段 | 约束 |
+| --- | --- |
+| `skills[].id / engine / mode` | 系统 ID 或新增 UUID，执行模板与原分析模式固定。新增复制已有专项模板，默认找货 |
+| `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认启用、非预装。auto 固定名称、启用、内置 |
+| `points / version` | 成功单价 0–9999 整数点，默认 2，商品分析 3，竞品和数据分析 5。版本从 1 开始，保存编辑或变更关联提示词递增 |
+| `global / skills[].prompt` | 全局、专项文本均必填，专项初始取功能说明。仅调试预览 |
+| `tools[]` | search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
+| `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
+| `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
+| 对话 `billing` | 本轮最后一条助手消息附调用快照，回看不重算。旧对话可缺省。未交付不写消费流水 |

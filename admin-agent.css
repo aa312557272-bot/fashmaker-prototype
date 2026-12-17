@@ -1,0 +1,44 @@
+.admin-content {min-width:0}
+.admin-nav a[href^="#agent-"] {padding-left:18px}
+#agentAdmin {font-size:14px; overflow-wrap:anywhere}
+#agentAdmin :is(section,form,.metrics) {border:1px solid var(--line); background:white; border-radius:14px; padding:22px; min-width:0}
+#agentAdmin .metrics {display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;color:var(--muted);font-size:13px}
+#agentAdmin .metrics div {padding-left:18px;border-left:2px solid #dfd2f8}
+#agentAdmin strong {display:block;font-size:26px;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:3px}
+#agentAdmin h2 {margin:0;font-size:17px}
+#agentAdmin p {font-size:13px;color:var(--muted)}
+#agentAdmin [role=status]:empty {display:none}
+#agentAdmin [role=status] {padding:12px 16px;background:var(--tint);color:var(--purple);border-radius:8px}
+#agentAdmin .split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#agentAdmin :is(.row,.bar) {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#agentAdmin .bar {justify-content:space-between;margin-bottom:16px}
+#agentAdmin .scroll {overflow:auto;margin:16px 0}
+#agentAdmin table {border-collapse:collapse;white-space:nowrap;width:100%;text-align:left;font-size:13px}
+#agentAdmin :is(td,th) {padding:12px 14px;border-bottom:1px solid #efedf3}
+#agentAdmin th {color:var(--muted);background:var(--bg);font-weight:550}
+#agentAdmin tr:hover {background:#fbfaff}
+#agentAdmin td small {color:var(--muted);font-size:12px}
+#agentAdmin :is(input,select,textarea,button) {font:inherit;accent-color:var(--purple);border:1px solid #dbd7e4;background:white;color:inherit;border-radius:8px;max-width:100%;padding:9px 12px}
+#agentAdmin :is(button,summary,a:not(.primary-link)) {color:var(--purple);cursor:pointer;font-weight:550}
+#agentAdmin button.primary {background:var(--purple);color:white;border-color:var(--purple)}
+#agentAdmin button:hover {border-color:var(--purple);filter:brightness(.96)}
+#agentAdmin button:disabled {opacity:.5;cursor:default}
+#agentAdmin td button {padding:4px 10px;font-size:13px;margin-right:10px}
+#agentAdmin label {display:block;font-weight:550;margin:15px 0}
+#agentAdmin label :is(input:not([type=checkbox]),textarea,select) {display:block;width:100%;margin-top:7px;font-weight:400}
+#agentAdmin label select {max-width:360px}
+#agentAdmin textarea {resize:vertical;line-height:1.7}
+#agentAdmin .tag {font-size:12px;padding:4px 9px;border-radius:6px;color:#167456;background:#e8f7f0}
+#agentAdmin .tag.off {color:#736b7c;background:#f3f1f6}
+#agentAdmin details {margin:12px 0}
+#agentAdmin td details {margin:0}
+#agentAdmin fieldset {border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:18px 0;min-width:0}
+#agentAdmin legend {font-weight:650}
+#agentAdmin pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;background:var(--bg);padding:14px;border-radius:8px;max-height:360px;overflow:auto}
+#agentAdmin #trace {margin-top:18px}
+@media(max-width:960px) {
+  #agentAdmin .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #agentAdmin .split {grid-template-columns:minmax(0,1fr)}
+  #agentAdmin :is(section,form,.metrics) {padding:14px}
+  #agentAdmin .page-heading {flex-wrap:wrap}
+}
