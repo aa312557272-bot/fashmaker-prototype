@@ -315,7 +315,7 @@
   }
 
   function renderChat() {
-    showGallery(false);
+    closeGallery();
     const skill = skills.find((item) => item.id === skillId);
     $('welcome').hidden = inConversation;
     $('chooseSkill').hidden = !inConversation;
@@ -447,9 +447,18 @@
     if (visible) $('goBack').focus();
   }
 
-  $('openLibrary').onclick = () => showGallery(true);
-  $('goBack').onclick = () => {
+  function closeGallery() {
+    if (location.hash === '#skills') history.replaceState(null, '', location.href.split('#')[0]);
     showGallery(false);
+  }
+
+  $('openLibrary').onclick = () => { location.hash = 'skills'; };
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#skills') showGallery(true);
+    else renderChat();
+  });
+  $('goBack').onclick = () => {
+    closeGallery();
     $('question').focus();
   };
 
@@ -589,5 +598,7 @@
   document.querySelectorAll('[data-close]').forEach((button) => {
     button.onclick = () => button.closest('dialog').close();
   });
-  renderChat();
+  const startOnSkills = location.hash === '#skills';
+  if (startOnSkills) showGallery(true);
+  else renderChat();
 })();
