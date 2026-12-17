@@ -608,7 +608,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `skills[].id / engine / mode` | 系统 ID 或新增 UUID。新增和编辑不展示执行模板字段。新增使用通用演示规则 engine=auto、mode=选品助手，独立 ID 区分内置助手。既有 Skill 保留原分析模式 |
 | `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认停用、非预装，列表支持直接切换启停并递增版本。auto 固定名称、启用、内置 |
 | `points / version` | 成功单价 0–9999 整数点，默认 2，商品分析 3，竞品和数据分析 5。版本从 1 开始，保存编辑或变更关联提示词递增 |
-| `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。默认含无匹配接口时的公开搜索与网页核实规则，静态演示仅预览 |
+| `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。跨 Agent 共享，默认含公开搜索与网页核实规则。每轮只组合 global 与当前 Skill 的 prompt，选品身份仅写入 auto 的默认正文。旧默认值按全文匹配升级，自定义值保留，静态演示仅预览 |
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 search 和 detail 两处引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
 | `skills[].tools` | 「引用接口」从配置 tools[] 多选，按光标位置写入 `@接口(search)`、`@接口(detail)`。从 Skill 正文提取工具 ID，按依赖去重后保存。无标记默认 search、detail。只有 search 时不取详情。只选 detail 自动补前置 search。停用项禁选，已有引用保留，未知或残缺标记阻止保存 |
