@@ -615,5 +615,5 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `tools[]` | search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
 | `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
-| 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。用户统计排除调试，按用户汇总调用、成功、去重 Skill 数及实扣点数 |
+| 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。按 userId 与 skillId 组合分组，调试按 skillId 单独分组。单表展示次数、成功次数、实扣点数、接口成本及最近调用，点击次数展开原始明细 |
 | 对话 `billing` | 本轮最后一条助手消息附调用快照，回看不重算。旧对话可缺省。未交付不写消费流水 |

@@ -390,17 +390,23 @@
       (!logSkill || r.skillId === logSkill)).reverse();
     const usage = new Map();
     for (const r of records) {
-      if (r.debug) continue;
-      const id = owner(r);
-      if (!usage.has(id)) usage.set(id,{count:0,success:0,points:0,skills:new Set()});
-      const row = usage.get(id);
-      row.count++;
-      row.success += Number(r.status === '成功');
-      row.points += r.points;
-      row.skills.add(r.skillId);
+      const key = JSON.stringify([r.debug ? null : owner(r), r.skillId]);
+      if (!usage.has(key)) usage.set(key,{calls:[],success:0,points:0,cost:0});
+      const group = usage.get(key);
+      group.calls.push(r);
+      group.success += Number(r.status === '成功');
+      group.points += r.points;
+      group.cost += r.cost;
     }
-    const summary = [...usage].sort((a,b) => b[1].count - a[1].count).map(([id,row]) =>
-      `<tr><td>${esc(users.get(id))}</td><td>${row.skills.size}</td><td><b>${row.count}</b> 次</td><td>${row.success} 次</td><td>${row.points} 点</td></tr>`).join('');
+    const groups = [...usage.values()];
+    const summary = groups.map(({calls,success,points,cost},i) => {
+      const last = calls[0];
+      const name = config.skills.find(s => s.id === last.skillId)?.name || last.name;
+      return `<tr><td>${last.debug ? badge('后台调试',false) : esc(users.get(owner(last)))}</td>
+        <td>${esc(name)}</td><td><button data-group="${i}" aria-expanded="false">${calls.length} 次</button></td>
+        <td>${success} 次</td><td>${points} 点</td><td>${money(cost)}</td>
+        <td>${new Date(last.at).toLocaleString('zh-CN')}</td></tr>`;
+    }).join('');
     const sum = key => records.reduce((total,r) => total + r[key],0);
     body.innerHTML = metrics([['调用次数',records.length],['成功次数',records.filter(r => r.status === '成功').length],
       ['用户实扣点数',sum('points')],['接口成本',money(sum('cost'))]]) +
@@ -409,14 +415,25 @@
       <select id="filterUser" aria-label="按用户筛选" ${logFilter === 'debug' ? 'disabled' : ''}><option value="">全部用户</option>${options([...users].map(([id,name])=>({id,name})),logUser)}</select>
       <select id="filterSkill" aria-label="按 Skill 筛选"><option value="">全部 Skill</option>${options(config.skills,logSkill)}</select>
       <button id="resetFilters">重置</button></div></div>
-      ${logFilter === 'debug' ? '' : `<h2>用户使用统计</h2><p>按用户汇总当前筛选范围内的调用，包含未成功请求，排除后台调试。</p>
-      ${table(['用户','使用 Skill 数','调用次数','成功次数','实扣点数'],summary)}`}
-      <h2>调用明细</h2>
-      ${table(['时间 / 调用 ID','用户 / 空间','Skill','执行状态','实扣','接口成本'], records.map(r => `<tr>
-        <td><details><summary>${new Date(r.at).toLocaleString('zh-CN')}</summary><small>${esc(r.id)}<br>${esc(r.tools.join(' → ') || '未调用接口')}</small></details></td>
-        <td>${r.debug ? '后台调试' : esc(r.user)}<br><small>${esc(r.space)}</small></td><td>${esc(r.name)} · v${r.version}</td>
-        <td>${badge(r.status,r.status === '成功')}</td><td>${r.points} 点</td><td>${money(r.cost)}</td></tr>`).join(''))}
-      <p>展开时间可核对调用 ID 和接口。费用为示例估算，历史记录按调用当时费率保留。</p></section>`;
+      ${table(['用户','Skill','调用次数','成功次数','实扣点数','接口成本','最近调用'],summary)}
+      <p>点击调用次数查看逐次明细。后台调试单独统计，费用按调用时的模拟费率汇总。</p></section>`;
+    root.querySelectorAll('[data-group]').forEach(button => button.onclick = () => {
+      const row = button.closest('tr');
+      if (button.getAttribute('aria-expanded') === 'true') {
+        row.nextElementSibling.remove();
+        button.setAttribute('aria-expanded','false');
+        return;
+      }
+      const detail = document.createElement('tr');
+      const cell = detail.insertCell();
+      cell.colSpan = row.cells.length;
+      cell.innerHTML = groups[button.dataset.group].calls.map(r => `<p>
+        ${new Date(r.at).toLocaleString('zh-CN')} · ${esc(r.space)} · ${esc(r.name)} v${r.version}
+       　${badge(r.status,r.status === '成功')}　${r.points} 点 · ${money(r.cost)}<br>
+        <small>调用 ID　${esc(r.id)}　·　${esc(r.tools.join(' → ') || '未调用接口')}</small></p>`).join('');
+      row.after(detail);
+      button.setAttribute('aria-expanded','true');
+    });
     $('#filter').onchange = e => { logFilter = e.target.value; if (logFilter === 'debug') logUser = ''; render(); };
     $('#filterUser').onchange = e => { logUser = e.target.value; render(); };
     $('#resetFilters').onclick = () => { logUser = logSkill = ''; logFilter = 'all'; render(); };
