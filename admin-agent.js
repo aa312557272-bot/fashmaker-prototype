@@ -59,27 +59,34 @@
       return true;
     } catch (error) { $('[role=status]').textContent = error.message; }
   }
-  function categories(body, editing = null) {
+  let categoryQuery = '';
+  function categories(body) {
     const list = config.categories;
-    body.innerHTML = `<form class="row" style="margin-bottom:18px">
-      <label>${editing ? '编辑分类' : '新增分类'}<input name="categoryName" required maxlength="16" placeholder="输入分类名称" value="${esc(editing?.name || '')}"></label>
-      <button class="primary">${editing ? '保存名称' : '＋ 新增分类'}</button>
-      ${editing ? '<button type="button" id="discardCategory">取消</button>' : ''}
-      </form><section><div class="bar"><h2>分类列表</h2><a href="#agent-skills">管理 Skill →</a></div>
-      ${table(['分类名称','关联 Skill','已启用','选品 Skill 页','排序','操作'],list.map((c,i) => {
-        const items = config.skills.filter(s => s.categoryId === c.id);
-        const active = items.filter(s => s.enabled).length;
-        return `<tr><td><b>${esc(c.name)}</b></td><td>${items.length}</td><td>${active}</td>
-          <td>${badge(active ? '显示' : '隐藏',!!active)}</td>
-          <td><button data-up="${i}" ${i ? '' : 'disabled'}>上移</button><button data-down="${i}" ${i+1 === list.length ? 'disabled' : ''}>下移</button></td>
-          <td><button data-rename="${i}">编辑</button><button data-remove="${i}" ${items.length ? 'disabled' : ''}>删除</button></td></tr>`;
-      }).join(''))}
-      <p>「全部」固定在首位。首页和对话只统计已安装项。删除分类前请先移出所有关联 Skill，包括已停用项。</p></section>`;
-    const form = $('form'), field = form.elements.categoryName;
-    if (editing) {
-      field.focus();
-      $('#discardCategory').onclick = () => categories(body);
+    body.innerHTML = `<section><div class="bar"><h2>分类列表 <small id="categoryCount" aria-live="polite"></small></h2>
+      <div class="row"><input type="search" id="categorySearch" placeholder="搜索分类名称" aria-label="搜索分类名称">
+      <button id="clearCategory">清空</button><button id="addCategory" class="primary">＋ 新增分类</button></div></div>
+      <div id="categoryRows"></div>
+      <p>「全部」固定在首位。首页和对话只统计已安装项。删除前需移出全部关联 Skill，包括已停用项。 <a href="#agent-skills">管理 Skill →</a></p></section>
+      <dialog id="categoryDialog" aria-labelledby="categoryTitle"><form>
+        <div class="bar"><h2 id="categoryTitle"></h2><button type="button" id="closeCategory" aria-label="关闭">×</button></div>
+        <label>分类名称<input name="categoryName" required maxlength="16" placeholder="输入分类名称，最多 16 个字符" autofocus></label>
+        <p role="alert"></p>
+        <footer class="row"><button type="button" id="discardCategory">取消</button><button class="primary">保存</button></footer>
+      </form></dialog>`;
+    const search = $('#categorySearch'), dialog = $('#categoryDialog');
+    const form = $('#categoryDialog form'), field = form.elements.categoryName;
+    let editing;
+    function openEditor(item) {
+      editing = item;
+      $('#categoryTitle').textContent = item ? '编辑分类' : '新增分类';
+      field.value = item?.name || '';
+      field.setCustomValidity('');
+      $('#categoryDialog [role=alert]').textContent = '';
+      dialog.showModal();
+      field.select();
     }
+    $('#addCategory').onclick = () => openEditor(null);
+    $('#discardCategory').onclick = $('#closeCategory').onclick = () => dialog.close();
     field.oninput = () => field.setCustomValidity('');
     form.onsubmit = e => {
       e.preventDefault();
@@ -89,20 +96,48 @@
         field.reportValidity();
         return;
       }
-      update(data => {
+      const oldQuery = categoryQuery;
+      if (!name.toLowerCase().includes(oldQuery.trim().toLowerCase())) categoryQuery = '';
+      const saved = update(data => {
         if (editing) data.categories.find(c => c.id === editing.id).name = name;
         else data.categories.push({id:crypto.randomUUID(),name});
       }, '分类已保存');
+      if (!saved) {
+        categoryQuery = oldQuery;
+        $('#categoryDialog [role=alert]').textContent = $('[role=status]').textContent;
+      } else $('#addCategory').focus();
     };
-    root.querySelectorAll('[data-rename]').forEach(b => b.onclick = () => categories(body,list[b.dataset.rename]));
-    root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
-      const i = Number(b.dataset.remove);
-      if (confirm('删除空分类「'+list[i].name+'」？')) update(data => data.categories.splice(i,1),'分类已删除');
-    });
-    root.querySelectorAll('[data-up],[data-down]').forEach(b => b.onclick = () => {
-      const i = Number(b.dataset.up ?? b.dataset.down), j = i + (b.hasAttribute('data-up') ? -1 : 1);
-      update(({categories}) => { [categories[i],categories[j]] = [categories[j],categories[i]]; },'分类顺序已更新');
-    });
+    function draw() {
+      categoryQuery = search.value;
+      const query = categoryQuery.trim().toLowerCase();
+      const matches = list.filter(c => c.name.toLowerCase().includes(query));
+      $('#categoryCount').textContent = '（'+matches.length+'）';
+      $('#clearCategory').disabled = !categoryQuery;
+      $('#categoryRows').innerHTML = table(['分类名称','关联 Skill','已启用','选品 Skill 页','排序','操作'],matches.map((c,i) => {
+        const items = config.skills.filter(s => s.categoryId === c.id);
+        const active = items.filter(s => s.enabled).length;
+        return `<tr><td><b>${esc(c.name)}</b></td><td>${items.length}</td><td>${active}</td>
+          <td>${badge(active ? '显示' : '隐藏',!!active)}</td>
+          <td><button data-up="${i}" ${i ? '' : 'disabled'}>上移</button><button data-down="${i}" ${i+1 === matches.length ? 'disabled' : ''}>下移</button></td>
+          <td><button data-rename="${i}">编辑</button><button data-remove="${i}" ${items.length ? 'disabled' : ''}>删除</button></td></tr>`;
+      }).join(''));
+      root.querySelectorAll('[data-rename]').forEach(b => b.onclick = () => openEditor(matches[b.dataset.rename]));
+      root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
+        const item = matches[b.dataset.remove];
+        if (confirm('删除空分类「'+item.name+'」？')) update(data => {
+          data.categories = data.categories.filter(c => c.id !== item.id);
+        },'分类已删除');
+      });
+      root.querySelectorAll('[data-up],[data-down]').forEach(b => b.onclick = () => {
+        const pos = Number(b.dataset.up ?? b.dataset.down);
+        const i = list.indexOf(matches[pos]), j = list.indexOf(matches[pos + (b.hasAttribute('data-up') ? -1 : 1)]);
+        update(({categories}) => { [categories[i],categories[j]] = [categories[j],categories[i]]; },'分类顺序已更新');
+      });
+    }
+    search.value = categoryQuery;
+    search.oninput = draw;
+    $('#clearCategory').onclick = () => { search.value = ''; draw(); search.focus(); };
+    draw();
   }
   function skills(body) {
     const all = config.skills;
