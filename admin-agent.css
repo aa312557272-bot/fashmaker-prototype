@@ -52,9 +52,8 @@
 #agentAdmin .coverThumb .cover {width:320px;height:160px;transform-origin:top left;transform:scale(.2);white-space:normal}
 #agentAdmin .skill-meta .row {margin-bottom:6px}
 @media(max-width:850px){#agentAdmin .skill-meta {grid-template-columns:minmax(0,1fr);gap:10px}}
-#agentAdmin .toolBar {margin-bottom:8px}
-#agentAdmin .toolBar label {margin:0}
-#agentAdmin #pickTools {background:var(--tint);border-color:#d9caef}
+#agentAdmin .toolBar {margin:10px 0;gap:8px}
+#agentAdmin .toolBar button {background:var(--tint);border-color:#d9caef}
 #agentAdmin #skillContent {width:100%;display:block}
 #agentAdmin #toolBindings:not(:empty) {margin-top:10px;gap:6px}
 #agentAdmin #toolBindings button {font-size:12px;padding:5px 9px;background:var(--tint);border:0}

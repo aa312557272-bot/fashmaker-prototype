@@ -611,6 +611,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。跨 Agent 共享，默认含公开搜索与网页核实规则。每轮只组合 global 与当前 Skill 的 prompt，选品身份仅写入 auto 的默认正文。旧默认值按全文匹配升级，自定义值保留，静态演示仅预览 |
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 1688 工具箱引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
+| 正文快捷引用 | 编辑框下方依次为引用工具箱和引用变量。变量插入 `{{变量名称}}` 并选中括号内文字。支持替换选区、手填名称，直接存入 prompt，不单独建字段或授权 |
 | `skills[].platforms / tools` | 按正文 @工具箱(1688) 提取去重平台，动态读取 tools[].platform 下的接口。旧 tools ID 列表仅在无平台绑定时兼容。首次检索需 search，按需追加 detail，缺详情的追问只补 detail。移除所有引用后不发起新检索 |
 | `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |

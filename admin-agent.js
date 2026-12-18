@@ -115,6 +115,14 @@
       return {platforms,tools};
     }
     textarea.addEventListener('input',refresh);
+    $('#insertVariable').onclick = () => {
+      const start = textarea.selectionStart;
+      const name = '变量名称';
+      textarea.setRangeText(`{{${name}}}`,start,textarea.selectionEnd,'end');
+      textarea.focus();
+      textarea.setSelectionRange(start + 2,start + 2 + name.length);
+      refresh();
+    };
     const selected = () => [...list.querySelectorAll('input:checked')].map(el => el.value);
     list.onchange = () => {
       const n = selected().length;
@@ -213,9 +221,13 @@
         <div class="row"><button type="button" id="uploadCover"></button><button type="button" id="resetCover">恢复默认</button></div>
         <small>建议 2:1 横图，支持 JPG、PNG、WebP</small>
       </div></div>
-      <div class="bar toolBar"><label for="skillContent">Skill 内容 <small>支持 Markdown</small></label>
-        <button type="button" id="pickTools" aria-haspopup="dialog">＋ 引用工具箱</button></div>
+      <label for="skillContent">Skill 内容 <small>支持 Markdown</small></label>
       <textarea id="skillContent" name="specific" required rows="16" spellcheck="false" placeholder="填写输入、执行步骤和输出要求">${esc(base.prompt)}</textarea>
+      <div class="row toolBar">
+        <button type="button" id="pickTools" aria-haspopup="dialog">＋ 引用工具箱</button>
+        <button type="button" id="insertVariable">＋ 引用变量</button>
+        <small>输入变量名即可，例如 {{商品关键词}}</small>
+      </div>
       <div class="row" id="toolBindings"></div><p id="toolNote" aria-live="polite"></p>
       <p>保存后可在调试工作台预览全局提示词和本 Skill 内容。Demo 使用本地规则模拟回答。</p>
       <div class="row"><label>每次成功扣点（0 为免费）<input type="number" required min="0" max="9999" name="rate" value="${item?.points ?? 2}"></label>
