@@ -128,3 +128,8 @@ body{display:grid;grid-template-columns:204px minmax(0,1fr)}
 
 .skill-grid .skill-card:has(.cover){align-content:start}
 .skill-grid .skill-card img.cover{border-radius:7px}
+
+.usage-plan{max-width:620px;padding:16px;border:1px solid var(--edge);background:var(--panel);border-radius:14px}
+.usage-plan strong{color:var(--accent)}
+.usage-plan ol{padding-left:22px;line-height:1.9;margin:10px 0}
+.usage-plan footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}

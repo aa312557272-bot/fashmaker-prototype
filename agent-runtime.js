@@ -62,7 +62,7 @@ window.AgentRuntime = (() => {
     const tools = references.length ? [...new Set(['search',...references])] : [];
     return {references,platforms,tools,error};
   }
-  function analyze(question, selected, attachments, previous, withDetails) {
+  function analyze(question, selected, attachments, previous, withDetails, planning) {
     const match = /上架|下架|库存|销量|销售|预算|单价|元以内|元以下|起订|首单|低价|最便宜|价格优先|小批量|试单|这些|这款|刚才|继续|上面/.test(question)
       && !/^(?:帮我)?(?:找|搜|换)/.test(question)
       ? catalog.find(({ key }) => key === previous?.category)
@@ -91,6 +91,8 @@ window.AgentRuntime = (() => {
       : /低价|最便宜|价格优先/.test(question) ? 'price'
       : /起订优先|起订量优先|小批量|试单/.test(question) ? 'moq'
       : continuing ? previous.sort : 'moq';
+    const criteria = [maxPrice != null && `单价 ≤ ¥${maxPrice}`, maxMoq != null && `起订 ≤ ${maxMoq} 件`, listedOnly && '仅在售', minStock != null && `库存 ≥ ${minStock} 件`].filter(Boolean);
+    if (planning) return { summary: [group.key, ...criteria].join(' · '), listedOnly, minStock, maxMoq, sort };
     const image = window.FashDemoCatalog.samples.find((item) => group.aliases.test(item.name))?.img;
     const offers = group.items.map(([name, price, moq, risk]) => {
       const [salesLabel, activityLabel, supplier, listingStatus, stock, salesFloor] = demoDisplay.get(name);
@@ -105,7 +107,6 @@ window.AgentRuntime = (() => {
         if (sort === 'sales') return b.salesFloor - a.salesFloor;
         return sort === 'price' ? a.price - b.price : withDetails ? a.moq - b.moq : 0;
       });
-    const criteria = [maxPrice != null && `单价 ≤ ¥${maxPrice}`, maxMoq != null && `起订 ≤ ${maxMoq} 件`, listedOnly && '仅在售', minStock != null && `库存 ≥ ${minStock} 件`].filter(Boolean);
     const first = offers.find((item) => item.listingStatus === '在售' && item.stock >= item.moq);
     const priorities = { price: '低单价', moq: '低起订量', stock: '库存深度', sales: '展示销量下限' };
     const summary = `${group.key}${criteria.length ? ' · ' + criteria.join(' · ') : ''} · ${offers.length} 条示例货源`;
@@ -191,7 +192,17 @@ window.AgentRuntime = (() => {
   }
 
 
-  function execute(skill, question, previous, product = null, images = []) {
+  function processRequest(skill, question, previous, product, images, planning) {
+    if (!product && !images.length && /怎么选|如何选|选购建议|选购技巧|选购注意|选品思路/.test(question) && !/帮我找|搜索|查一下|查库存/.test(question)) {
+      const category = catalog.find(c => c.aliases.test(question))?.key;
+      const advice = {通勤背包:'先看电脑尺寸、肩带支撑和防泼水面料，再核实拉链和车线。',保温杯:'先确定容量与杯口尺寸，拿样测试密封和保温效果。',针织上衣:'先核对纱线成分和克重，拿样检查缩水和起球。'};
+      return { replies: [{role:'assistant', text:(advice[category] || '先确定目标人群、采购预算和首批数量。') + '需要我查具体货源吗？请告诉我商品和预算。'}],
+        tools: [], charges: [], estimate: 0, cost: 0, points: 0, status: '待补充', reason: '选购建议' };
+    }
+    if (/^(你好|您好|嗨|你是谁|你能做什么|怎么用|谢谢|hello|hi)[！!？?。]*$/i.test(question) && !product && !images.length) {
+      return { replies: [{role:'assistant', text:'我可以帮你找货、比较价格和核查库存。你想找什么商品？可以试试「40 元以内的通勤背包」。'}],
+        tools: [], charges: [], estimate: 0, cost: 0, points: 0, status: '待补充', reason: '使用说明' };
+    }
     const refersToNewCategory = catalog.some(({ key, aliases }) => key !== previous?.category && aliases.test(question));
     const selectedMode = skill.mode;
     const specialized = !['auto', 'sourcing'].includes(skill.engine);
@@ -214,14 +225,14 @@ window.AgentRuntime = (() => {
        (sameBatch && /库存|上架|供应商|起订|销量|价格/.test(question) && analyzeResults(question, previous, fieldMode)));
     const withDetails = dynamic ? Boolean(detailed) : skill.tools.includes('detail');
     if (enrich && !catalog.some(c => c.aliases.test(question))) question = previous.category + ' ' + question;
-    const replies = followUp ? [followUp] : [analyze(question, product, images, previous, withDetails)];
+    const replies = followUp ? [followUp] : [analyze(question, product, images, previous, withDetails, planning)];
     const result = replies[0];
     if (result.summary) result.detailsFetched = withDetails;
-    if (enrich && result.summary) {
+    if (!planning && enrich && result.summary) {
       const enriched = new Map(result.offers.map(o => [o.name,o]));
       result.offers = previous.offers.map(o => ({...o,...enriched.get(o.name)}));
     }
-    if (!followUp && result.offers.length && skill.engine !== 'sourcing') {
+    if (!planning && !followUp && result.offers.length && skill.engine !== 'sourcing') {
       const analysis = analyzeResults(question, result, specialized ? selectedMode : undefined);
       if (analysis) replies.push(analysis);
     }
@@ -241,15 +252,17 @@ window.AgentRuntime = (() => {
       : searched && tools.length !== requested.length ? '当前工具箱不支持该检索'
       : blocked ? blocked.name + '已停用'
       : needsDetails ? '当前条件需要商品详情，请在 Skill 中引用平台工具箱' : '';
-    const success = !error && !replies.some(reply => reply.incomplete)
-      && replies.some(reply => reply.offers?.length || reply.analysisMode);
-    const status = error || (success ? '成功' : searched && !result.offers.length ? '无结果' : '待补充');
-    const cost = error ? 0 : tools.reduce((sum, tool) => sum + tool.cost, 0);
     const charges = error ? [] : [...boxes].flatMap(([platform, items]) => {
       const count = tools.filter(t => items.includes(t)).length;
       return count ? [{platform, count, rate: boxRates[platform]}] : [];
     });
     const estimate = charges.reduce((sum,c) => sum + c.count * c.rate, 0);
+    if (planning) return { tools, charges, estimate, error, reason, supplement: Boolean(enrich && searched),
+      intent: searched ? result.summary : '' };
+    const success = !error && !replies.some(reply => reply.incomplete)
+      && replies.some(reply => reply.offers?.length || reply.analysisMode);
+    const status = error || (success ? '成功' : searched && !result.offers.length ? '无结果' : '待补充');
+    const cost = error ? 0 : tools.reduce((sum, tool) => sum + tool.cost, 0);
     return { replies, status, tools: error ? [] : tools, reason, cost, error, charges, estimate,
       supplement: Boolean(enrich && searched), points: success ? estimate : 0 };
   }
@@ -379,5 +392,11 @@ window.AgentRuntime = (() => {
       tools: run.tools.map(tool => tool.name)
     };
   }
-  return {config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  function plan(skill, question, previous, product = null, images = []) {
+    return processRequest(skill, question, previous, product, images, true);
+  }
+  function execute(skill, question, previous, product = null, images = []) {
+    return processRequest(skill, question, previous, product, images, false);
+  }
+  return {plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();

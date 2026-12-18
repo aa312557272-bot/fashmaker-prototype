@@ -613,7 +613,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
 | 正文快捷引用 | 编辑框下方依次为引用工具箱和引用变量。变量插入 `{{变量名称}}` 并选中括号内文字。支持替换选区、手填名称，直接存入 prompt，不单独建字段或授权 |
 | `skills[].platforms / tools` | 按正文 @工具箱(1688) 提取去重平台，允许多次插入并保留各处原文，重复标记不增加调用或费用，动态读取 tools[].platform 下的接口。旧 tools ID 列表仅在无平台绑定时兼容。首次检索需 search，按需追加 detail，缺详情的追问只补 detail。移除所有引用后不发起新检索 |
-| `boxRates[platform]` | 工具箱单价为 0–9999 整数点，默认 2，0 免费。按各平台调用次数乘以单价求和。正数需用户确认，计划外补查单独确认，拒绝时保留既有结果。模型计费沿用原配置 |
+| `boxRates[platform]` | 工具箱单价为 0–9999 整数点，默认 2，0 免费。按各平台调用次数乘以单价求和。正数在助手消息内显示意图、接口及次数、统一单价、合计和余额。可确认、调整需求或取消。确认前不查新商品，计划外补查在对话内单独确认，拒绝时保留既有结果。模型计费沿用原配置 |
 | `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
 | `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost、estimate（报价）、charges（平台、次数、单价）、supplement（追加）。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |

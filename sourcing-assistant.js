@@ -8,6 +8,7 @@
   let images = [];
   let product = null;
   let busy = false;
+  let pending = null;
   let database;
 
   function element(tag, value, className) {
@@ -192,7 +193,7 @@
     const destination = $(inConversation ? 'chatComposer' : 'homeComposer');
     if ($('composer').parentElement !== destination) destination.append($('composer'));
     const intro = $('chatIntro');
-    intro.hidden = !inConversation || Boolean(chat);
+    intro.hidden = !inConversation || Boolean(chat) || Boolean(pending);
     if (!intro.hidden) {
       const example = element('button', skill.example);
       example.type = 'button';
@@ -225,6 +226,12 @@
       if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
       return node;
     }));
+    if (pending) {
+      $('messages').append(pending.user, pending.card);
+      $('analysisActions').replaceChildren();
+      $('conversation').scrollTop = $('conversation').scrollHeight;
+      return;
+    }
     const latest = chat?.messages.findLast((message) => message.summary);
     $('analysisActions').replaceChildren(...(latest?.offers.length ? analysisActions.filter(([label]) => skills.some(item => item.mode === label && isInstalled(item))).map(([label, prompt]) => {
       const button = element('button', label);
@@ -260,19 +267,49 @@
     renderDraft();
   }
 
-  function approve(run, balance) {
-    const dialog = $('billingDialog');
-    const extra = run.supplement;
-    $('billingTitle').textContent = extra ? '是否追加点数？' : '确认本次用量';
-    $('billingPlan').textContent = run.reason + '。' + run.tools.map(t => t.name).join('、');
-    $('billingRates').textContent = run.charges.map(c => c.platform + ' 工具箱 · ' + c.rate + ' 点 × ' + c.count + ' 次').join('、');
-    $('billingTotal').textContent = (extra ? '需追加 ' : '预计消耗 ') + run.estimate + ' 点　当前余额 ' + balance + ' 点';
-    $('billingCancel').textContent = extra ? '不追加，保留已有结果' : '取消';
-    $('billingAccept').textContent = (extra ? '确认追加 ' : '确认执行 ') + run.estimate + ' 点';
-    dialog.returnValue = '';
+  function approve(plan, user, skill) {
+    const extra = plan.supplement;
+    const sent = element('article', null, 'message user');
+    sent.append(element('span', '你', 'message-label'), element('p', user.text));
+    if (user.product) sent.append(element('small', user.product.name));
+    for (const image of user.images) sent.append(attachment(image.name, image.src));
+    const card = element('article', null, 'message assistant usage-plan');
+    const action = extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : skill.name;
+    const intent = '我会针对「' + plan.intent + '」' + action + '。';
+    const steps = plan.tools.map(t => t.name + ' · ' + t.fields);
+    const rates = plan.charges.map(c => c.platform + ' 工具箱 · ' + c.count + ' 次 × ' + c.rate + ' 点').join('、');
+    const total = (extra ? '预计追加 ' : '预计消耗 ') + plan.estimate + ' 点';
+    const list = element('ol');
+    list.append(...steps.map(step => element('li', step)));
+    const actions = element('footer');
+    const accept = element('button', (extra ? '确认追加 ' : '确认执行 ') + plan.estimate + ' 点', 'primary');
+    const cancel = element('button', extra ? '不追加，保留已有结果' : '取消');
+    const edit = element('button', '调整需求');
+    accept.id = 'billingAccept';
+    cancel.id = 'billingCancel';
+    actions.append(accept, edit, cancel);
+    card.append(element('span', '选品助手 · ' + (extra ? '追加查询' : '执行计划'), 'message-label'),
+      element('strong', intent), element('p', plan.reason + '，计划调用 ' + steps.length + ' 次。'), list,
+      element('span', rates, 'message-label'), element('strong', total),
+      element('small', '当前余额 ' + FashAccountStore.balance() + ' 点 · 仅有效结果扣点，演示仅计工具箱费用', 'message-label'), actions);
+    pending = {user: sent, card};
+    inConversation = true;
+    input.value = '';
+    $('attachments').replaceChildren();
+    renderChat();
     return new Promise(resolve => {
-      dialog.onclose = () => resolve(dialog.returnValue === 'yes');
-      dialog.showModal();
+      function finish(choice) {
+        document.removeEventListener('keydown', escape);
+        pending = null;
+        input.value = user.text;
+        actions.remove();
+        resolve({choice, text: [intent, ...steps, rates, total].join('\n')});
+      }
+      function escape(event) { if (event.key === 'Escape') finish('cancel'); }
+      document.addEventListener('keydown', escape);
+      accept.onclick = () => finish('accept');
+      edit.onclick = () => finish('edit');
+      cancel.onclick = () => finish('cancel');
     });
   }
 
@@ -302,30 +339,37 @@
       $('notice').textContent = 'Skill 配置已更新，请核对后再发送。';
       return;
     }
-    const run = runtime.execute(skill, question, previous, product, images);
-    const entry = runtime.entry(skill, run, false);
-    const replies = run.replies;
+    const workspaceId = FashAccountStore.current().id;
+    const last = chat?.messages.at(-1);
+    const request = last?.clarification && chat.skillId === skillId ? question + ' ' + last.clarification : question;
+    const args = [skill, request, previous, product, images];
+    const plan = runtime.plan(...args);
     const checkBudget = () => {
       const member = FashAccountStore.current().members.find(m => m.id === FashAccountStore.SELF);
-      if (run.estimate > FashAccountStore.balance(entry.workspaceId)) return '积分不足';
-      if (member.quota != null && FashAccountStore.usage(entry.workspaceId, member.id) + run.estimate > member.quota) return '成员额度不足';
+      if (plan.estimate > FashAccountStore.balance(workspaceId)) return '积分不足';
+      if (member.quota != null && FashAccountStore.usage(workspaceId, member.id) + plan.estimate > member.quota) return '成员额度不足';
       return '';
     };
-    let issue = run.error || checkBudget();
-    if (!issue && run.estimate) {
+    const transcript = [{...user, skillId}];
+    let issue = plan.error || checkBudget();
+    if (!issue && plan.estimate) {
       const snapshot = JSON.stringify(runtime.config());
-      if (!await approve(run, FashAccountStore.balance(entry.workspaceId))) {
+      const approval = await approve(plan, user, skill);
+      if (approval.choice !== 'accept' || snapshot !== JSON.stringify(runtime.config()) ||
+          workspaceId !== FashAccountStore.current().id || skillId !== skill.id) {
         lock(false);
-        $('notice').textContent = run.supplement ? '已保留原结果，未追加扣点。' : '已取消，未扣点。';
+        renderChat();
+        $('notice').textContent = approval.choice === 'accept' ? '配置或账户已变化，请重新确认报价。'
+          : approval.choice === 'edit' ? '请调整需求后重新发送。' : plan.supplement ? '已保留原结果，未追加扣点。' : '已取消，未扣点。';
+        input.focus();
         return;
       }
-      if (snapshot !== JSON.stringify(runtime.config()) || entry.workspaceId !== FashAccountStore.current().id || skillId !== skill.id) {
-        lock(false);
-        $('notice').textContent = '配置或账户已变化，请重新确认报价。';
-        return;
-      }
+      transcript.push({role:'assistant', text: approval.text + '\n已确认'});
       issue = checkBudget();
     }
+    const run = issue ? {...plan, status: issue, cost: 0, points: 0, tools: []} : runtime.execute(...args);
+    const entry = runtime.entry(skill, run, false);
+    const replies = run.replies;
     if (issue) {
       entry.status = issue;
       entry.tools = [];
@@ -334,9 +378,13 @@
       try { FashAccountStore.recordAgent(entry); }
       finally {
         lock(false);
+        renderChat();
         $('notice').textContent = entry.status + '，本次未扣点。';
       }
       return;
+    }
+    if (!previous && run.reason === '需要补充检索条件' && /预算|元以内|库存|上架|起订|销量/.test(request)) {
+      replies.at(-1).clarification = request.slice(0, 2000);
     }
     replies.at(-1).billing = entry;
     const next = {
@@ -344,7 +392,7 @@
       title: chat?.title || (question || product?.name || '图片参考').slice(0, 60),
       updatedAt: Date.now(),
       skillId,
-      messages: [...(chat?.messages || []), { ...user, skillId }, ...replies]
+      messages: [...(chat?.messages || []), ...transcript, ...replies]
     };
     try {
       await storage('readwrite', (store) => store.put(next));
@@ -359,6 +407,7 @@
       resetDraft();
       renderChat();
     } catch {
+      renderChat();
       $('notice').textContent = '对话保存失败，输入已保留，请重试。';
     } finally {
       lock(false);
