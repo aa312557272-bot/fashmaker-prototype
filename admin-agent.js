@@ -13,7 +13,7 @@
     <tbody>${rows || `<tr><td colspan="${columns.length}">当前条件下暂无记录。</td></tr>`}</tbody></table></div>`;
   let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '', logUser = '';
   const pages = {
-    skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围和点数。', skills],
+    skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围。', skills],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
     tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
     prompts: ['提示词管理','所有 Agent 共用的规则。业务身份和具体任务在「Skill 管理」中配置。', prompts],
@@ -64,13 +64,13 @@
       ['默认预装', all.filter(s => s.preload && s.enabled && s.id !== 'auto').length],
       ['待用户安装', all.filter(s => !s.preload && s.enabled).length]
     ]) + `<section><div class="bar"><h2>选品助手</h2><button id="add" class="primary">＋ 新增 Skill</button></div>
-      ${table(['封面 / 名称 / 版本','发布状态','安装方式','点数 / 次','操作'],all.map(s =>
+      ${table(['封面 / 名称 / 版本','发布状态','安装方式','操作'],all.map(s =>
       `<tr><td><div class="row"><div class="coverThumb"></div><b>${esc(s.name)}</b> <small>v${s.version}</small></div></td>
         <td>${badge(s.enabled ? '已启用' : '已停用', s.enabled)}</td>
         <td>${s.id === 'auto' ? '系统内置' : s.preload ? '默认预装' : '按需安装'}</td>
-        <td><b>${s.points}</b> 点</td><td>${s.id === 'auto' ? '' : `<button data-toggle="${s.id}">${s.enabled ? '停用' : '启用'}</button>`}<button data-edit="${s.id}">编辑</button>
+        <td>${s.id === 'auto' ? '' : `<button data-toggle="${s.id}">${s.enabled ? '停用' : '启用'}</button>`}<button data-edit="${s.id}">编辑</button>
         <a href="#agent-debug" data-run="${s.id}">调试</a></td></tr>`).join(''))}
-      <p>按当前选择的 Skill 收费，一轮检索和分析合计只收一次。安装免费，未得到有效结果不扣点。</p></section>`;
+      <p>按工具箱单价和实际调用次数计点。安装免费，未得到有效结果不扣点。</p></section>`;
     root.querySelectorAll('.coverThumb').forEach((node,i) => node.append(SkillCover.render(all[i])));
     root.querySelectorAll('[data-toggle]').forEach(btn => btn.onclick = () => {
       const skill = all.find(s => s.id === btn.dataset.toggle);
@@ -230,7 +230,7 @@
       </div>
       <div class="row" id="toolBindings"></div><p id="toolNote" aria-live="polite"></p>
       <p>保存后可在调试工作台预览全局提示词和本 Skill 内容。Demo 使用本地规则模拟回答。</p>
-      <div class="row"><label>每次成功扣点（0 为免费）<input type="number" required min="0" max="9999" name="rate" value="${item?.points ?? 2}"></label>
+      <div class="row">
         <label><input type="checkbox" name="enabled" ${item?.enabled ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
         <label><input type="checkbox" name="preload" ${item?.preload ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 默认预装</label></div>
       <p>启用后才会出现在用户端。停用会隐藏所有入口，保留原安装关系和历史。</p>
@@ -285,7 +285,7 @@
         return;
       }
       const next = {...base, name, detail, prompt, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
-        points: f.rate.valueAsNumber, enabled: f.enabled.checked, preload: f.preload.checked,
+        enabled: f.enabled.checked, preload: f.preload.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;
       try {
@@ -338,9 +338,10 @@
     body.innerHTML = `<form class="tool-list">
       ${[...platforms].map(([platform,items]) => `<details open>
         <summary>${esc(platform)} 工具箱 <small>· ${items.length} 个接口</small></summary>
-        ${table(['接口名称','接口标识','返回字段','成本（分 / 批）','状态'],items.map(t => `<tr>
+        <p><label>工具箱统一单价　<input type="number" name="box-${esc(platform)}" required min="0" max="9999" value="${config.boxRates[platform]}" style="width:90px"> 点 / 次</label>　每调用一个接口计一次，0 为免费。追加调用需用户确认。</p>
+        ${table(['接口名称','接口标识','返回字段','模拟成本（分 / 批）','状态'],items.map(t => `<tr>
           <td><b>${esc(t.name)}</b></td><td><code>${esc(t.id)}</code></td><td>${esc(t.fields)}</td>
-          <td><input name="${esc(t.id)}" aria-label="${esc(t.name)} 每批成本（分）" type="number" required min="0" max="9999" value="${t.cost}"></td>
+          <td>${t.cost}</td>
           <td><label><input type="checkbox" name="${esc(t.id)}On" aria-label="启用 ${esc(t.name)}" ${t.enabled ? 'checked' : ''}> <span>${t.enabled ? '已启用' : '已停用'}</span></label></td>
         </tr>`).join(''))}
       </details>`).join('')}
@@ -353,7 +354,10 @@
     $('form').onsubmit = e => {
       e.preventDefault();
       const f = e.target.elements;
-      update(data => data.tools.forEach(t => { t.enabled = f[t.id+'On'].checked; t.cost = f[t.id].valueAsNumber; }));
+      update(data => {
+        for (const platform of platforms.keys()) data.boxRates[platform] = f['box-'+platform].valueAsNumber;
+        data.tools.forEach(t => { t.enabled = f[t.id+'On'].checked; });
+      });
     };
   }
   function prompts(body) {
@@ -446,7 +450,7 @@
       cell.colSpan = row.cells.length;
       cell.innerHTML = groups[button.dataset.group].calls.map(r => `<p>
         ${new Date(r.at).toLocaleString('zh-CN')} · ${esc(r.space)} · ${esc(r.name)} v${r.version}
-       　${badge(r.status,r.status === '成功')}　${r.points} 点 · ${money(r.cost)}<br>
+       　${r.charges?.length ? esc((r.supplement ? '追加 · ' : '') + r.charges.map(c => c.platform+' 工具箱 '+c.count+' 次 × '+c.rate+' 点').join('、')) + '<br>' : ''}${badge(r.status,r.status === '成功')}　${r.points} 点 · ${money(r.cost)}<br>
         <small>调用 ID　${esc(r.id)}　·　${esc(r.tools.join(' → ') || '未调用接口')}</small></p>`).join('');
       row.after(detail);
       button.setAttribute('aria-expanded','true');

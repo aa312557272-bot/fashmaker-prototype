@@ -196,7 +196,7 @@ window.AgentRuntime = (() => {
     const selectedMode = skill.mode;
     const specialized = !['auto', 'sourcing'].includes(skill.engine);
     const updatesFilters = /刷新|重新搜|最新|预算|元以内|元以下|起订(?:量)?\s*\d|库存至少|库存不少于|只看在售|只看上架/.test(question);
-    const registry = config().tools;
+    const {tools: registry, boxRates} = config();
     const boxes = toolboxes(registry);
     const dynamic = Boolean(skill.platforms?.length);
     const detailed = /库存|起订|在售|上架|下架|供货|供应商|详情|试单|试采|货款|补货|备货|拿样|小批量|首单|竞品|商品分析|分析第|分析这|数据分析/.test(question) ||
@@ -245,7 +245,13 @@ window.AgentRuntime = (() => {
       && replies.some(reply => reply.offers?.length || reply.analysisMode);
     const status = error || (success ? '成功' : searched && !result.offers.length ? '无结果' : '待补充');
     const cost = error ? 0 : tools.reduce((sum, tool) => sum + tool.cost, 0);
-    return { replies, status, tools: error ? [] : tools, reason, cost, error, points: success ? skill.points : 0 };
+    const charges = error ? [] : [...boxes].flatMap(([platform, items]) => {
+      const count = tools.filter(t => items.includes(t)).length;
+      return count ? [{platform, count, rate: boxRates[platform]}] : [];
+    });
+    const estimate = charges.reduce((sum,c) => sum + c.count * c.rate, 0);
+    return { replies, status, tools: error ? [] : tools, reason, cost, error, charges, estimate,
+      supplement: Boolean(enrich && searched), points: success ? estimate : 0 };
   }
   const instructions = {
     auto: ['识别找货、单品判断、竞品比较或统计需求，明确用户的硬性条件与排序偏好。按意图选择任务。','先概括条件和候选数量，再解释主要差异，最后给出下一步建议。'],
@@ -324,7 +330,6 @@ window.AgentRuntime = (() => {
     assignments: {},
     skills: skills.map(skill => ({
       ...skill, mode: skill.name, engine: skill.id, enabled: true, preload: !skill.optional,
-      points: ['competitor','data'].includes(skill.id) ? 5 : skill.id === 'product' ? 3 : 2,
       platforms: ['1688'], tools: [], prompt: skill.id === 'auto' ? sourcingPrompt : '@工具箱(1688)\n\n' + initialContent(skill), version: 1
     }))
   };
@@ -343,6 +348,8 @@ window.AgentRuntime = (() => {
         skill.tools = [];
       }
     }
+    data.boxRates ??= {};
+    for (const platform of toolboxes(data.tools).keys()) data.boxRates[platform] ??= 2;
     return data;
   }
   function save(data) {
@@ -368,6 +375,7 @@ window.AgentRuntime = (() => {
       id: crypto.randomUUID(), at: Date.now(), workspaceId: FashAccountStore.current().id,
       skillId: skill.id, name: skill.name, version: skill.version, debug,
       status: run.status, points: debug ? 0 : run.points, cost: run.cost,
+      charges: run.charges, estimate: run.estimate, supplement: run.supplement,
       tools: run.tools.map(tool => tool.name)
     };
   }

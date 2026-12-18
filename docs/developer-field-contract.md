@@ -607,14 +607,15 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | --- | --- |
 | `skills[].id / engine / mode` | 系统 ID 或新增 UUID。新增和编辑不展示执行模板字段。新增使用通用演示规则 engine=auto、mode=选品助手，独立 ID 区分内置助手。既有 Skill 保留原分析模式 |
 | `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认停用、非预装，列表支持直接切换启停并递增版本。auto 固定名称、启用、内置 |
-| `points / version` | 成功单价 0–9999 整数点，默认 2，商品分析 3，竞品和数据分析 5。版本从 1 开始，保存编辑或变更关联提示词递增 |
+| `points / version` | 旧 Skill 单价退出计费。版本从 1 开始，保存编辑或变更关联提示词递增 |
 | `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。跨 Agent 共享，默认含公开搜索与网页核实规则。每轮只组合 global 与当前 Skill 的 prompt，选品身份仅写入 auto 的默认正文。旧默认值按全文匹配升级，自定义值保留，静态演示仅预览 |
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 1688 工具箱引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
 | 正文快捷引用 | 编辑框下方依次为引用工具箱和引用变量。变量插入 `{{变量名称}}` 并选中括号内文字。支持替换选区、手填名称，直接存入 prompt，不单独建字段或授权 |
 | `skills[].platforms / tools` | 按正文 @工具箱(1688) 提取去重平台，允许多次插入并保留各处原文，重复标记不增加调用或费用，动态读取 tools[].platform 下的接口。旧 tools ID 列表仅在无平台绑定时兼容。首次检索需 search，按需追加 detail，缺详情的追问只补 detail。移除所有引用后不发起新检索 |
+| `boxRates[platform]` | 工具箱单价为 0–9999 整数点，默认 2，0 免费。按各平台调用次数乘以单价求和。正数需用户确认，计划外补查单独确认，拒绝时保留既有结果。模型计费沿用原配置 |
 | `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
-| `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
+| `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、points、cost、estimate（报价）、charges（平台、次数、单价）、supplement（追加）。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
 | 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。按 userId 与 skillId 组合分组，调试按 skillId 单独分组。单表展示次数、成功次数、实扣点数、接口成本及最近调用，点击次数展开原始明细 |
 | 对话 `billing` | 本轮最后一条助手消息附调用快照，回看不重算。旧对话可缺省。未交付不写消费流水 |

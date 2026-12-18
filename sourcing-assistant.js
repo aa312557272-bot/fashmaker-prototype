@@ -185,7 +185,7 @@
   function renderChat() {
     closeGallery();
     const skill = skills.find((item) => item.id === skillId);
-    $('pointQuote').textContent = `成功出结果 ${skill.points} 点 / 次 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
+    $('pointQuote').textContent = `工具箱按次计点，扣点前确认 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
     $('welcome').hidden = inConversation;
     hideMentions();
     $('chooseSkill').textContent = `${skill.name} ▾`;
@@ -222,7 +222,7 @@
         for (const image of message.images) attachments.append(attachment(image.name, image.src));
         node.append(attachments);
       }
-      if (message.billing) node.append(element('small', `本轮 · ${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
+      if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
       return node;
     }));
     const latest = chat?.messages.findLast((message) => message.summary);
@@ -239,6 +239,16 @@
       };
       return button;
     }) : []));
+    if (latest?.offers.length && latest.detailsFetched === false) {
+      const extra = element('button', '补查库存与上架状态');
+      extra.type = 'button';
+      extra.onclick = () => {
+        if (busy || input.value.trim() || images.length || product) return input.focus();
+        input.value = '补查这批商品的库存与上架状态';
+        $('composer').requestSubmit();
+      };
+      $('analysisActions').prepend(extra);
+    }
     $('conversation').scrollTop = $('conversation').scrollHeight;
   }
 
@@ -248,6 +258,22 @@
     $('question').value = '';
     $('notice').textContent = '';
     renderDraft();
+  }
+
+  function approve(run, balance) {
+    const dialog = $('billingDialog');
+    const extra = run.supplement;
+    $('billingTitle').textContent = extra ? '是否追加点数？' : '确认本次用量';
+    $('billingPlan').textContent = run.reason + '。' + run.tools.map(t => t.name).join('、');
+    $('billingRates').textContent = run.charges.map(c => c.platform + ' 工具箱 · ' + c.rate + ' 点 × ' + c.count + ' 次').join('、');
+    $('billingTotal').textContent = (extra ? '需追加 ' : '预计消耗 ') + run.estimate + ' 点　当前余额 ' + balance + ' 点';
+    $('billingCancel').textContent = extra ? '不追加，保留已有结果' : '取消';
+    $('billingAccept').textContent = (extra ? '确认追加 ' : '确认执行 ') + run.estimate + ' 点';
+    dialog.returnValue = '';
+    return new Promise(resolve => {
+      dialog.onclose = () => resolve(dialog.returnValue === 'yes');
+      dialog.showModal();
+    });
   }
 
   $('composer').onsubmit = async (event) => {
@@ -270,7 +296,7 @@
     const user = { role: 'user', text: question, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
     const skill = runtime.config().skills.find(item => item.id === skillId);
-    if (!skill || !isInstalled(skill) || skill.points !== skills.find(item => item.id === skillId)?.points) {
+    if (!skill || !isInstalled(skill) || skill.version !== skills.find(item => item.id === skillId)?.version) {
       lock(false);
       refreshSkills();
       $('notice').textContent = 'Skill 配置已更新，请核对后再发送。';
@@ -279,10 +305,31 @@
     const run = runtime.execute(skill, question, previous, product, images);
     const entry = runtime.entry(skill, run, false);
     const replies = run.replies;
-    const member = FashAccountStore.current().members.find(m => m.id === FashAccountStore.SELF);
-    const quotaExceeded = member.quota != null && FashAccountStore.usage(entry.workspaceId, member.id) + run.points > member.quota;
-    if (run.error || run.points > FashAccountStore.balance(entry.workspaceId) || (run.points && quotaExceeded)) {
-      entry.status = run.error || (quotaExceeded ? '成员额度不足' : '积分不足');
+    const checkBudget = () => {
+      const member = FashAccountStore.current().members.find(m => m.id === FashAccountStore.SELF);
+      if (run.estimate > FashAccountStore.balance(entry.workspaceId)) return '积分不足';
+      if (member.quota != null && FashAccountStore.usage(entry.workspaceId, member.id) + run.estimate > member.quota) return '成员额度不足';
+      return '';
+    };
+    let issue = run.error || checkBudget();
+    if (!issue && run.estimate) {
+      const snapshot = JSON.stringify(runtime.config());
+      if (!await approve(run, FashAccountStore.balance(entry.workspaceId))) {
+        lock(false);
+        $('notice').textContent = run.supplement ? '已保留原结果，未追加扣点。' : '已取消，未扣点。';
+        return;
+      }
+      if (snapshot !== JSON.stringify(runtime.config()) || entry.workspaceId !== FashAccountStore.current().id || skillId !== skill.id) {
+        lock(false);
+        $('notice').textContent = '配置或账户已变化，请重新确认报价。';
+        return;
+      }
+      issue = checkBudget();
+    }
+    if (issue) {
+      entry.status = issue;
+      entry.tools = [];
+      entry.cost = 0;
       entry.points = 0;
       try { FashAccountStore.recordAgent(entry); }
       finally {
@@ -381,7 +428,7 @@
     const button = element('button', null, 'skill-card');
     button.type = 'button';
     if (!gallery && skill.coverId) button.append(SkillCover.render(skill));
-    button.append(element('strong', skill.name), element('span', skill.detail + ' · ' + skill.points + ' 点/次'));
+    button.append(element('strong', skill.name), element('span', skill.detail));
     button.onclick = () => {
       if (busy) return;
       skillId = skill.id;
