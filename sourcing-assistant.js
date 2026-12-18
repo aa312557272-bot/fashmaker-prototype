@@ -186,7 +186,7 @@
   function renderChat() {
     closeGallery();
     const skill = skills.find((item) => item.id === skillId);
-    $('pointQuote').textContent = `工具箱按次计点，扣点前确认 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
+    $('pointQuote').textContent = `${runtime.binding(runtime.config()).name} · 工具箱按次计点，扣点前确认 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
     $('welcome').hidden = inConversation;
     hideMentions();
     $('chooseSkill').textContent = `${skill.name} ▾`;
@@ -223,7 +223,7 @@
         for (const image of message.images) attachments.append(attachment(image.name, image.src));
         node.append(attachments);
       }
-      if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
+      if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.model ? message.billing.model+" · " : ""}${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
       return node;
     }));
     if (pending) {
@@ -233,6 +233,11 @@
       return;
     }
     const latest = chat?.messages.findLast((message) => message.summary);
+    if (latest?.publicSource) {
+      $('analysisActions').replaceChildren();
+      $('conversation').scrollTop = $('conversation').scrollHeight;
+      return;
+    }
     $('analysisActions').replaceChildren(...(latest?.offers.length ? analysisActions.filter(([label]) => skills.some(item => item.mode === label && isInstalled(item))).map(([label, prompt]) => {
       const button = element('button', label);
       button.type = 'button';
@@ -274,9 +279,9 @@
     if (user.product) sent.append(element('small', user.product.name));
     for (const image of user.images) sent.append(attachment(image.name, image.src));
     const card = element('article', null, 'message assistant usage-plan');
-    const action = extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : skill.name;
+    const action = plan.tools[0].id === 'file_parse' ? '预览文件内容' : plan.tools[0].id.startsWith('web_') ? '核对公开信息' : extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : skill.name;
     const intent = '我会针对「' + plan.intent + '」' + action + '。';
-    const steps = plan.tools.map(t => t.name + ' · ' + t.fields);
+    const steps = plan.tools.map(t => t.name + ' · ' + (t.provider ? t.provider + ' · ' : '') + t.fields);
     const rates = plan.charges.map(c => c.platform + ' 工具箱 · ' + c.count + ' 次 × ' + c.rate + ' 点').join('、');
     const total = (extra ? '预计追加 ' : '预计消耗 ') + plan.estimate + ' 点';
     const list = element('ol');
@@ -373,6 +378,8 @@
     if (issue) {
       entry.status = issue;
       entry.tools = [];
+      entry.providers = [];
+      entry.capabilities = [];
       entry.cost = 0;
       entry.points = 0;
       try { FashAccountStore.recordAgent(entry); }
@@ -383,13 +390,13 @@
       }
       return;
     }
-    if (!previous && run.reason === '需要补充检索条件' && /预算|元以内|库存|上架|起订|销量/.test(request)) {
+    if (!previous && run.reason === '需要补充检索条件' && /预算|元以内|库存|上架|起订|销量|亚马逊|amazon|淘宝|京东|联网/i.test(request)) {
       replies.at(-1).clarification = request.slice(0, 2000);
     }
     replies.at(-1).billing = entry;
     const next = {
       id: chat?.id || crypto.randomUUID(),
-      title: chat?.title || (question || product?.name || '图片参考').slice(0, 60),
+      title: chat?.title || (question || product?.name || images.find(i => i.content != null)?.name || '图片参考').slice(0, 60),
       updatedAt: Date.now(),
       skillId,
       messages: [...(chat?.messages || []), ...transcript, ...replies]
@@ -571,6 +578,21 @@
     const files = Array.from($('files').files);
     $('files').value = '';
     if (!files.length || busy) return;
+    const doc = files.find(file => /\.(csv|txt)$/i.test(file.name));
+    if (doc || images.some(i => i.content != null)) {
+      if (!doc || product || images.length || files.length !== 1 || !doc.size || doc.size > 1024 * 1024) {
+        $('notice').textContent = '请单独选择一个非空 TXT 或 CSV 文件，最大 1 MB。';
+        return;
+      }
+      lock(true);
+      try {
+        const content = new TextDecoder('utf-8',{fatal:true}).decode(await doc.arrayBuffer());
+        images.push({name:doc.name,content});
+        $('notice').textContent = '仅本地预览，文件会随对话保存在本机。';
+      } catch { $('notice').textContent = '请使用 UTF-8 编码的文本。'; }
+      finally { lock(false); }
+      return;
+    }
     if (images.length + files.length > 4 || files.some((file) =>
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024 || !file.size)) {
       $('notice').textContent = '最多添加 4 张 JPG、PNG 或 WebP 图片，单张不超过 10 MB。';
@@ -613,6 +635,7 @@
   }
 
   $('chooseProduct').onclick = () => {
+    if (images.some(i => i.content != null)) { $('notice').textContent = '请先移除文本文件。'; return; }
     $('productSearch').value = '';
     renderProducts();
     $('productDialog').showModal();

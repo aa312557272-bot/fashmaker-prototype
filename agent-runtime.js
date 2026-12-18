@@ -192,10 +192,93 @@ window.AgentRuntime = (() => {
   }
 
 
-  function processRequest(skill, question, previous, product, images, planning) {
+  // 本地适配器只模拟调用格式。模型只请求能力，服务商和定价由系统选择。
+  const models = [
+    {id:'kimi', name:'Kimi K3', adapter:'function'},
+    {id:'gpt', name:'GPT', adapter:'function'},
+    {id:'deepseek', name:'DeepSeek', adapter:'function'},
+    {id:'claude', name:'Claude', adapter:'tool_use'}
+  ];
+  const shared = [
+    {id:'web_search', name:'联网搜索', fields:'标题、摘要、来源链接', providers:['Kimi Search','Tavily','Brave Search']},
+    {id:'web_fetch', name:'网页读取', fields:'公开页面正文、来源时间', providers:['Kimi Fetch','Firecrawl','Jina Reader']},
+    {id:'file_parse', name:'文件解析', fields:'UTF-8 文本、CSV 行预览', providers:['本地文本解析']}
+  ];
+  const publicBox = '系统公共';
+  function binding(data) {
+    return models.find(m => m.id === data.modelId) || models[0];
+  }
+  function sharedTools(data) {
+    return shared.map(t => ({...t, platform:publicBox, ...data.common[t.id]}));
+  }
+  function resolveCalls(data, ids, allowed) {
+    const model = binding(data);
+    const calls = ids.map(id => model.adapter === 'tool_use'
+      ? {type:'tool_use', name:id, input:{}}
+      : {type:'function', function:{name:id, arguments:'{}'}});
+    const normalized = calls.map(c => c.type === 'tool_use' ? c.name : c.function.name);
+    return normalized.map(id => allowed.find(t => t.id === id)).filter(Boolean);
+  }
+  function commonRequest(data, ids, intent, reason, planning, respond) {
+    const registry = sharedTools(data);
+    const tools = resolveCalls(data, ids, registry);
+    const disabled = tools.find(t => !t.enabled);
+    const error = tools.length !== ids.length ? '系统缺少所需能力' : disabled ? disabled.name + '已停用，无法完成本次查询' : '';
+    const rate = data.boxRates[publicBox];
+    const estimate = error ? 0 : tools.length * rate;
+    const charges = error ? [] : [{platform:publicBox, count:tools.length, rate}];
+    const plan = {tools:error ? [] : tools, reason, intent, charges, estimate, error, cost:0};
+    if (planning || error) return {...plan, replies:[], status:error, points:0};
+    const reply = respond();
+    return {...plan, replies:[reply], status:reply.incomplete ? '无结果' : '成功', points:reply.incomplete ? 0 : estimate};
+  }
+  function publicRequest(data, skill, question, previous, images, product, planning) {
+    const file = images.find(item => typeof item.content === 'string');
+    if (file) return commonRequest(data,['file_parse'],file.name,'仅在本机解析文件，不向搜索服务发送内容',planning,() => {
+      const rows = file.content.split(/\r?\n/).filter(line => line.trim());
+      return {role:'assistant', incomplete:!rows.length,
+        text:rows.length ? '已读取 '+rows.length+' 个非空行，预览前 5 行。\n'+rows.slice(0,5).join('\n').slice(0,1200) : '文件没有可用内容。'};
+    });
+    const external = question.match(/亚马逊|amazon|淘宝|京东|拼多多|抖音|TikTok|Temu|Shopee|Ozon/i)?.[0];
+    const reference = external && /1688.*同款|在1688找/.test(question.replaceAll(' ',''));
+    const url = question.match(/https?:\/\/[^\s，。]+/i)?.[0];
+    const explicit = /联网|公开网页|公开搜索|全网搜索/.test(question);
+    const hasBox = skill.platforms?.includes('1688') || skill.tools?.length;
+    if ((product || images.length) && (external && !reference || url || explicit || !hasBox)) {
+      return {tools:[], charges:[], estimate:0, points:0, cost:0, status:'待补充', reason:'保护私有资料',
+        replies:[{role:'assistant',text:'公开搜索不会发送私有附件。请单独输入可公开的品名和目标平台。'}]};
+    }
+    const topic = catalog.find(c => c.aliases.test(question))?.key || question.match(/连衣裙|耳机|运动鞋|手机壳|露营灯|水杯|风扇|收纳盒/)?.[0];
+    const carry = previous?.publicSource && !/1688/.test(question) && !external && !url && !topic;
+    if (carry && /刚才|这批|这些|对比|库存|销量|价格|分析/.test(question) && !/重新|刷新|联网/.test(question)) {
+      return {tools:[], charges:[], estimate:0, points:0, cost:0, status:'成功', reason:'复用公开样本',
+        replies:[{role:'assistant',text:previous.text}]};
+    }
+    if (!url && !explicit && (!external || reference) && (hasBox || (!topic && !/搜索|查询|帮我找|找货/.test(question)))) return;
+    if (!url && /1688/.test(question) && data.tools.some(t => !t.enabled && (t.id === 'search' || /库存|详情|起订|上架/.test(question)))) {
+      return {tools:[], charges:[], estimate:0, points:0, cost:0, status:'停用', reason:'接口限制', error:'对应 1688 接口已停用',replies:[]};
+    }
+    if (!url && !topic && !/榜单|热销榜|排行/.test(question) && !carry && question.replace(/搜索|查询|亚马逊|美国站|帮我找|找货|看看|分析|一下|商品|销量|库存|价格|公开网页|联网|淘宝|京东|amazon|\s/gi,"").length < 2) {
+      return {tools:[], charges:[], estimate:0, points:0, cost:0, status:'待补充', reason:'需要补充检索条件',
+        replies:[{role:'assistant',text:'你想查询哪个品类？请补充商品名或公开商品链接。'}]};
+    }
+    const source = external || (/1688/.test(question) ? '1688' : '公开网络');
+    const label = url ? '指定公开页面' : source + ' · ' + (topic || question.slice(0,60));
+    return commonRequest(data,url ? ['web_fetch'] : ['web_search','web_fetch'],label,
+      url ? '读取指定公开页面' : '使用公共工具定位来源，再读取一页正文',planning,() => {
+        const sample = topic === '随行保温杯' ? '500 ml 不锈钢保温杯' : topic === '通勤背包' ? '轻量通勤背包' : topic;
+        if (!sample || url) return {role:'assistant',incomplete:true,text:'本地演示未访问互联网，没有对应的公开页面样本。请提供可核实的资料。'};
+        const text = '公开页面示例 · '+sample+'。基础款比升级款便宜 10，示例评价多 46 条。库存和实际销量未公开，不能据此判断热销排名。\n本地模拟，无真实来源链接或采集时间。';
+        const usd = /美国|美站|amazon|亚马逊/i.test(question);
+        const offers = ['基础款','升级款'].map((variant,i) => ({name:sample+' · '+variant,
+          priceLabel:(usd ? 'US$' : '¥') + (i ? '29.90' : '19.90'), activityLabel:'示例评价 '+(i ? 86 : 132)+' 条'}));
+        return {role:'assistant', summary:label+' · 公开页面模拟样本', publicSource:true, text, offers};
+      });
+  }
+  function processRequest(data, skill, question, previous, product, images, planning) {
     if (!product && !images.length && /怎么选|如何选|选购建议|选购技巧|选购注意|选品思路/.test(question) && !/帮我找|搜索|查一下|查库存/.test(question)) {
       const category = catalog.find(c => c.aliases.test(question))?.key;
-      const advice = {通勤背包:'先看电脑尺寸、肩带支撑和防泼水面料，再核实拉链和车线。',保温杯:'先确定容量与杯口尺寸，拿样测试密封和保温效果。',针织上衣:'先核对纱线成分和克重，拿样检查缩水和起球。'};
+      const advice = {通勤背包:'先看电脑尺寸、肩带支撑和防泼水面料，再核实拉链和车线。',随行保温杯:'先确定容量与杯口尺寸，拿样测试密封和保温效果。',针织上衣:'先核对纱线成分和克重，拿样检查缩水和起球。'};
       return { replies: [{role:'assistant', text:(advice[category] || '先确定目标人群、采购预算和首批数量。') + '需要我查具体货源吗？请告诉我商品和预算。'}],
         tools: [], charges: [], estimate: 0, cost: 0, points: 0, status: '待补充', reason: '选购建议' };
     }
@@ -203,11 +286,14 @@ window.AgentRuntime = (() => {
       return { replies: [{role:'assistant', text:'我可以帮你找货、比较价格和核查库存。你想找什么商品？可以试试「40 元以内的通勤背包」。'}],
         tools: [], charges: [], estimate: 0, cost: 0, points: 0, status: '待补充', reason: '使用说明' };
     }
+    const common = publicRequest(data, skill, question, previous, images, product, planning);
+    if (common) return common;
+    if (previous?.publicSource) previous = null;
     const refersToNewCategory = catalog.some(({ key, aliases }) => key !== previous?.category && aliases.test(question));
     const selectedMode = skill.mode;
     const specialized = !['auto', 'sourcing'].includes(skill.engine);
     const updatesFilters = /刷新|重新搜|最新|预算|元以内|元以下|起订(?:量)?\s*\d|库存至少|库存不少于|只看在售|只看上架/.test(question);
-    const {tools: registry, boxRates} = config();
+    const {tools: registry, boxRates} = data;
     const boxes = toolboxes(registry);
     const dynamic = Boolean(skill.platforms?.length);
     const detailed = /库存|起订|在售|上架|下架|供货|供应商|详情|试单|试采|货款|补货|备货|拿样|小批量|首单|竞品|商品分析|分析第|分析这|数据分析/.test(question) ||
@@ -240,7 +326,7 @@ window.AgentRuntime = (() => {
     const searched = !followUp && Boolean(result.summary);
     const requested = !dynamic ? skill.tools : enrich ? ['detail'] : withDetails ? ['search','detail'] : ['search'];
     const available = dynamic ? (skill.platforms.includes('1688') ? boxes.get('1688') || [] : []) : registry;
-    const tools = searched ? requested.map(id => available.find(t => t.id === id)).filter(Boolean) : [];
+    const tools = searched ? resolveCalls(data, requested, available) : [];
     const reason = followUp ? '复用已有商品快照' : !searched ? '需要补充检索条件'
       : !requested.length ? '未关联工具箱' : !dynamic ? '沿用原有接口配置'
       : enrich ? '复用候选清单，仅补查商品详情'
@@ -361,7 +447,14 @@ window.AgentRuntime = (() => {
         skill.tools = [];
       }
     }
+    data.modelId = binding(data).id;
+    data.common ??= {};
+    for (const tool of shared) {
+      const setting = data.common[tool.id] ??= {enabled:true};
+      if (!tool.providers.includes(setting.provider)) setting.provider = tool.providers[0];
+    }
     data.boxRates ??= {};
+    data.boxRates[publicBox] ??= 2;
     for (const platform of toolboxes(data.tools).keys()) data.boxRates[platform] ??= 2;
     return data;
   }
@@ -389,14 +482,18 @@ window.AgentRuntime = (() => {
       skillId: skill.id, name: skill.name, version: skill.version, debug,
       status: run.status, points: debug ? 0 : run.points, cost: run.cost,
       charges: run.charges, estimate: run.estimate, supplement: run.supplement,
+      model: run.model, providers: run.providers, capabilities: run.capabilities,
       tools: run.tools.map(tool => tool.name)
     };
   }
-  function plan(skill, question, previous, product = null, images = []) {
-    return processRequest(skill, question, previous, product, images, true);
+  function route(planning, skill, question, previous, product = null, images = []) {
+    const data = config();
+    const model = binding(data);
+    const run = processRequest(data,skill, question, previous, product, images, planning);
+    const capabilities = run.tools.map(t => t.id);
+    return {...run, model:model.name, capabilities, providers:run.tools.map(t => t.provider || t.platform || '1688')};
   }
-  function execute(skill, question, previous, product = null, images = []) {
-    return processRequest(skill, question, previous, product, images, false);
-  }
-  return {plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  const plan = route.bind(null,true);
+  const execute = route.bind(null,false);
+  return {models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();
