@@ -200,15 +200,25 @@ window.AgentRuntime = (() => {
     {id:'claude', name:'Claude', adapter:'tool_use'}
   ];
   const shared = [
-    {id:'web_search', name:'联网搜索', fields:'标题、摘要、来源链接。可选正文、相关片段、站点、发布时间、图片、相关性及来源权威等级', providers:['Kimi Search','Tavily','Brave Search']},
-    {id:'web_fetch', name:'网页读取', fields:'页面标题、来源链接、公开正文。可从正文提取商品字段，保留可用的时间信息', providers:['Kimi Fetch','Firecrawl','Jina Reader']},
-    {id:'file_parse', name:'文件解析', fields:'UTF-8 文本、CSV 非空行数与前 5 行预览', providers:['本地文本解析']}
+    {id:'web_search', name:'联网搜索', fields:'网页标题、链接、摘要及可用的正文片段', details:[
+      ['来源信息','站点、域名、页面标题、原始链接、摘要。页面有标注时可获取发布时间，查询时间由系统记录。'],
+      ['可选内容','正文、匹配段落、图片链接、相关性分数和来源权威等级。是否返回取决于搜索参数和实际结果。'],
+      ['选品用途','定位商品页、榜单、测评和品牌公告。搜索排名不能当销量排名，配图需核对商品与规格。'],
+      ['何时补读','有可核实的正文就直接提取。只有摘要、字段缺失或证据冲突时，才请求确认补读原页。']
+    ]},
+    {id:'web_fetch', name:'网页读取', fields:'指定页面的标题、链接、正文和可核实的商品信息', details:[
+      ['页面内容','标题、最终链接、可读取的正文、列表和表格。图片链接与发布时间仅在返回内容包含时提供。'],
+      ['商品与报价','可从正文提取商品名、品牌、型号、材质、颜色、尺寸、店铺、规格、币种、展示价、阶梯价及起订量。按同一 SKU 和采购数量核对。'],
+      ['销售与履约','可提取页面标注的在售状态、库存提示、已售数量、评分、评价数、发货地和交期。保留统计周期和“已售 1 万+”等原文。'],
+      ['无法保证','登录或验证后可见、按地区或账号变化、点击选规格才加载、仅出现在图片或视频中的内容可能读不到。遵守站点限制，不绕过访问控制。'],
+      ['缺失处理','“有货”只说明可售，不能推算库存件数。评价数不等于销量，展示价不等于成交价。未核实字段标为未知，必要时改用授权接口。']
+    ]},
+    {id:'file_parse', name:'文件解析', fields:'本机 TXT / CSV 文件名、非空行数与文本预览', details:[
+      ['输入','单个非空 UTF-8 文件，最大 1 MB。可同时填写文字，不与图片或商品库附件混用。'],
+      ['返回','本地读取文本，展示非空行总数及前 5 个非空行，预览最多 1200 字符。CSV 表头也计入行数。'],
+      ['限制','不解析复杂跨行单元格、Excel、PDF 或扫描件。文件随对话保存在本机，不用于外部搜索。']
+    ]}
   ];
-  const searchFields = {
-    'Kimi Search':'Basic 可附正文。Pro 可返回站点、相关片段、相关性分数和来源权威等级。',
-    'Tavily':'按参数可返回正文、相关性分数、图片和可用的发布时间。',
-    'Brave Search':'可返回更多匹配片段。原型按摘要处理，需要核实商品字段时另读原页。'
-  };
   const publicBox = '系统公共';
   function binding(data) {
     return models.find(m => m.id === data.modelId) || models[0];
@@ -287,7 +297,7 @@ window.AgentRuntime = (() => {
         const sample = topic === '随行保温杯' ? '500 ml 不锈钢保温杯' : topic === '通勤背包' ? '轻量通勤背包' : topic;
         if (!sample || url) return {role:'assistant',incomplete:true,text:'本地演示未访问互联网，没有对应的公开页面样本。请提供可核实的资料。'};
         // 模拟搜索正文和仅有摘要两类响应。真实适配器应按逐条证据判断。
-        const hasBody = data.common.web_search.provider !== 'Brave Search';
+        const hasBody = !/仅摘要|只有摘要/.test(question);
         const currency = /美国|美站|amazon|亚马逊/i.test(question) ? 'US$' : '¥';
         const prices = ['19.90','29.90'].map(value => currency + value);
         const offers = ['基础款','升级款'].map((variant,i) => ({name:sample+' · '+variant,
@@ -476,8 +486,7 @@ window.AgentRuntime = (() => {
     data.modelId = binding(data).id;
     data.common ??= {};
     for (const tool of shared) {
-      const setting = data.common[tool.id] ??= {enabled:true};
-      if (!tool.providers.includes(setting.provider)) setting.provider = tool.providers[0];
+      data.common[tool.id] = {enabled:data.common[tool.id]?.enabled !== false};
     }
     data.boxRates ??= {};
     data.boxRates[publicBox] ??= 2;
@@ -508,7 +517,7 @@ window.AgentRuntime = (() => {
       skillId: skill.id, name: skill.name, version: skill.version, debug,
       status: run.status, points: debug ? 0 : run.points, cost: run.cost,
       charges: run.charges, estimate: run.estimate, supplement: run.supplement,
-      model: run.model, providers: run.providers, capabilities: run.capabilities,
+      model: run.model, capabilities: run.capabilities,
       tools: run.tools.map(tool => tool.name)
     };
   }
@@ -517,9 +526,9 @@ window.AgentRuntime = (() => {
     const model = binding(data);
     const run = processRequest(data,skill, question, previous, product, images, planning);
     const capabilities = run.tools.map(t => t.id);
-    return {...run, model:model.name, capabilities, providers:run.tools.map(t => t.provider || t.platform || '1688')};
+    return {...run, model:model.name, capabilities};
   }
   const plan = route.bind(null,true);
   const execute = route.bind(null,false);
-  return {searchFields, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  return {models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();

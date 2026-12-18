@@ -15,7 +15,7 @@
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围。', skills],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
-    models: ['Agent 模型管理','为选品助手选择推理模型。工具服务商、点数和 Skill 单独维护。', models],
+    models: ['Agent 模型管理','为选品助手选择推理模型。工具开关、点数和 Skill 单独维护。', models],
     tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
     prompts: ['提示词管理','所有 Agent 共用的规则。业务身份和具体任务在「Skill 管理」中配置。', prompts],
     users: ['用户安装管理','按用户分配 Skill，同一个用户在不同空间共享安装状态。', users],
@@ -317,8 +317,8 @@
       <label>当前模型<select name="modelId">${options(agent.models,current.id)}</select></label>
       <p>仅模拟模型切换，不连接真实 API。Token 单价由已有计费服务维护。</p>
       <div class="row"><button class="primary">保存模型</button><a href="#agent-debug">调试验证 →</a></div></form>
-      <section><div class="bar"><h2>公共能力</h2><a href="#agent-tools">管理服务商 →</a></div>
-      ${agent.sharedTools(config).map(t => `<p class="bar">${t.name} ${badge(t.enabled ? t.provider : '已停用',t.enabled)}</p>`).join('')}
+      <section><div class="bar"><h2>公共能力</h2><a href="#agent-tools">查看能力与限制 →</a></div>
+      ${agent.sharedTools(config).map(t => `<p class="bar">${t.name} ${badge(t.enabled ? '已启用' : '已停用',t.enabled)}</p>`).join('')}
       <p>切换仅对新请求生效。保留历史、Skill 版本、安装关系与工具箱配置。</p></section></div>`;
     $('form').onsubmit = event => {
       event.preventDefault();
@@ -343,7 +343,7 @@
       const run = agent.execute(skill,question);
       accounts.recordAgent(agent.entry(skill,run,true));
       $('#trace').innerHTML = `${badge(run.status,run.status === '成功')}　${esc(skill.name)} · v${skill.version}
-        <p>模型 · ${esc(run.model)}　服务商 · ${esc(run.providers.join(" → ") || "无")}</p><p>调试 0 点　正式执行 ${run.points} 点　接口成本 ${money(run.cost)}</p>
+        <p>模型 · ${esc(run.model)}</p><p>调试 0 点　正式执行 ${run.points} 点　接口成本 ${money(run.cost)}</p>
         <p>${esc(run.reason)}</p><p>${run.tools.map(t => esc(t.name) + (t.enabled ? '' : '（停用）')).join(' → ') || '未调用接口'}</p>
         ${run.error ? '' : run.replies.map(r => `<pre>${esc([r.summary, r.text].filter(Boolean).join('\n'))}</pre>` +
           (r.offers?.length ? `<details><summary>查看商品字段</summary><pre>${esc(JSON.stringify(r.offers,null,2))}</pre></details>` : '')).join('')}`;
@@ -353,11 +353,16 @@
     const platforms = agent.toolboxes(config.tools);
     body.innerHTML = `<form class="tool-list">
       <div class="bar"><h2>系统公共工具箱</h2>${badge('所有 Skill 共享')}</div>
-      <p>开发负责接入、鉴权和字段映射，管理员从已接入的服务商中选择，运营编写 Skill 时无需指定。以下为模拟配置。</p>
+      <p>所有 Skill 默认可用，无需在正文中引用。开发维护接入，管理员设置开关与单价。公开可见的内容也可能无法完整读取。原型使用本地样本。</p>
       <label>统一单价（点 / 次）<input name="commonRate" type="number" min="0" max="9999" required value="${config.boxRates[agent.publicBox]}"></label>
-      ${table(['公共能力','标识','可返回内容（按服务商及参数）','服务商','状态'], agent.sharedTools(config).map(t => `<tr>
-        <td><b>${t.name}</b></td><td><code>${t.id}</code></td><td style="min-width:230px;max-width:420px">${t.fields}${t.id === 'web_search' ? '<br><small id="providerFields">'+esc(agent.searchFields[t.provider])+'</small>' : ''}</td>
-        <td><select name="${t.id}" aria-label="${t.name}服务商">${options(t.providers.map(name => ({name,id:name})), t.provider)}</select></td>
+      ${table(['公共能力','可获取的内容与限制','状态'], agent.sharedTools(config).map(t => `<tr>
+        <td><b>${t.name}</b><br><small>${t.id}</small></td>
+        <td style="white-space:normal;min-width:245px;max-width:650px;line-height:1.7">
+          ${esc(t.fields)}
+          <details style="margin:5px 0"><summary style="font-size:13px">查看${t.name}字段与限制</summary>
+            ${t.details.map(([title,info]) => `<p style="margin:8px 0"><b>${esc(title)}</b>　${esc(info)}</p>`).join('')}
+          </details>
+        </td>
         <td><label><input type="checkbox" name="${t.id}On" aria-label="启用${t.name}" ${t.enabled ? 'checked' : ''}> <span>${t.enabled ? '已启用' : '已停用'}</span></label></td></tr>`).join(''))}
       <p>标题和摘要只用于定位来源。正文足够时仅计搜索一次，补读原页前另行确认。商品价格、库存、销量需逐项核实，未公开时显示未知。</p>
       <div class="bar" style="margin-top:28px"><h2>专业数据工具箱</h2><a href="#agent-models">Agent 模型管理 →</a></div>
@@ -373,7 +378,6 @@
       <div class="row"><button class="primary">保存接口配置</button><a href="#agent-debug">调试验证 →</a></div>
       <p>停用后，依赖该接口的新检索将暂停。已有商品快照仍可用于分析。</p></form>`;
     $('form').onchange = ({target}) => {
-      if (target.name === 'web_search') $('#providerFields').textContent = agent.searchFields[target.value];
       if (target.type === 'checkbox') target.nextElementSibling.textContent = target.checked ? '已启用' : '已停用';
     };
     $('form').addEventListener('invalid',e => { const box = e.target.closest('details'); if (box) box.open = true; },true);
@@ -383,7 +387,7 @@
       update(data => {
         data.boxRates[agent.publicBox] = f.commonRate.valueAsNumber;
         for (const t of agent.sharedTools(data)) {
-          data.common[t.id] = {enabled:f[t.id+'On'].checked, provider:f[t.id].value};
+          data.common[t.id].enabled = f[t.id+'On'].checked;
         }
         for (const platform of platforms.keys()) data.boxRates[platform] = f['box-'+platform].valueAsNumber;
         data.tools.forEach(t => { t.enabled = f[t.id+'On'].checked; });
@@ -481,7 +485,7 @@
       cell.innerHTML = groups[button.dataset.group].calls.map(r => `<p>
         ${new Date(r.at).toLocaleString('zh-CN')} · ${esc(r.space)} · ${esc(r.name)} v${r.version}
        　${r.charges?.length ? esc((r.supplement ? '追加 · ' : '') + r.charges.map(c => c.platform+' 工具箱 '+c.count+' 次 × '+c.rate+' 点').join('、')) + '<br>' : ''}${badge(r.status,r.status === '成功')}　${r.points} 点 · ${money(r.cost)}<br>
-        <small>${r.model ? esc([r.model,...(r.providers || [])].join(" · ")) + "　" : ""}调用 ID　${esc(r.id)}　·　${esc(r.tools.join(' → ') || '未调用接口')}</small></p>`).join('');
+        <small>${r.model ? esc(r.model) + "　" : ""}调用 ID　${esc(r.id)}　·　${esc(r.tools.join(' → ') || '未调用接口')}</small></p>`).join('');
       row.after(detail);
       button.setAttribute('aria-expanded','true');
     });

@@ -211,7 +211,12 @@
         node.append(element('strong', message.analysisMode));
         if (message.analysisSource) node.append(element('p', message.analysisSource, 'comparison-note'));
       }
-      if (message.text && !message.summary) node.append(element('p', message.text));
+      if (message.text && !message.summary) {
+        const text = message.role === 'assistant' && message.text.endsWith('已确认')
+          ? message.text.replace(/^(联网搜索|网页读取|文件解析) · (Kimi Search|Tavily|Brave Search|Kimi Fetch|Firecrawl|Jina Reader|本地文本解析) · /gm, '$1 · ')
+          : message.text;
+        node.append(element('p', text));
+      }
       if (message.summary) {
         node.append(element('strong', message.summary));
         if (message.offers.length) node.append(renderOffers(message.offers), renderComparison(message.offers));
@@ -291,7 +296,7 @@
     const card = element('article', null, 'message assistant usage-plan');
     const action = plan.tools[0].id === 'file_parse' ? '预览文件内容' : plan.tools[0].id.startsWith('web_') ? '核对公开信息' : extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : skill.name;
     const intent = '我会针对「' + plan.intent + '」' + action + '。';
-    const steps = plan.tools.map(t => t.name + ' · ' + (t.provider ? t.provider + ' · ' : '') + t.fields);
+    const steps = plan.tools.map(t => t.name + ' · ' + t.fields);
     const rates = plan.charges.map(c => c.platform + ' 工具箱 · ' + c.count + ' 次 × ' + c.rate + ' 点').join('、');
     const total = (extra ? '预计追加 ' : '预计消耗 ') + plan.estimate + ' 点';
     const list = element('ol');
@@ -388,7 +393,6 @@
     if (issue) {
       entry.status = issue;
       entry.tools = [];
-      entry.providers = [];
       entry.capabilities = [];
       entry.cost = 0;
       entry.points = 0;
