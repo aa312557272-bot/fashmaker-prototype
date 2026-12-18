@@ -235,6 +235,16 @@
     const latest = chat?.messages.findLast((message) => message.summary);
     if (latest?.publicSource) {
       $('analysisActions').replaceChildren();
+      if (latest.needsFetch && !latest.pageRead && runtime.config().common.web_fetch.enabled) {
+        const read = element('button','补读原页核实');
+        read.type = 'button';
+        read.onclick = () => {
+          if (busy || input.value.trim() || images.length || product) return input.focus();
+          input.value = '请读取原页核实这批商品';
+          $('composer').requestSubmit();
+        };
+        $('analysisActions').append(read);
+      }
       $('conversation').scrollTop = $('conversation').scrollHeight;
       return;
     }

@@ -353,12 +353,13 @@
     const platforms = agent.toolboxes(config.tools);
     body.innerHTML = `<form class="tool-list">
       <div class="bar"><h2>系统公共工具箱</h2>${badge('所有 Skill 共享')}</div>
-      <p>无需在 Skill 中引用。优先使用匹配的专业接口，缺少对应能力时按需选择公共工具。下列服务商仅用于模拟。</p>
+      <p>开发负责接入、鉴权和字段映射，管理员从已接入的服务商中选择，运营编写 Skill 时无需指定。以下为模拟配置。</p>
       <label>统一单价（点 / 次）<input name="commonRate" type="number" min="0" max="9999" required value="${config.boxRates[agent.publicBox]}"></label>
-      ${table(['公共能力','标识','返回内容','服务商','状态'], agent.sharedTools(config).map(t => `<tr>
-        <td><b>${t.name}</b></td><td><code>${t.id}</code></td><td>${t.fields}</td>
+      ${table(['公共能力','标识','可返回内容（按服务商及参数）','服务商','状态'], agent.sharedTools(config).map(t => `<tr>
+        <td><b>${t.name}</b></td><td><code>${t.id}</code></td><td style="min-width:230px;max-width:420px">${t.fields}${t.id === 'web_search' ? '<br><small id="providerFields">'+esc(agent.searchFields[t.provider])+'</small>' : ''}</td>
         <td><select name="${t.id}" aria-label="${t.name}服务商">${options(t.providers.map(name => ({name,id:name})), t.provider)}</select></td>
         <td><label><input type="checkbox" name="${t.id}On" aria-label="启用${t.name}" ${t.enabled ? 'checked' : ''}> <span>${t.enabled ? '已启用' : '已停用'}</span></label></td></tr>`).join(''))}
+      <p>标题和摘要只用于定位来源。正文足够时仅计搜索一次，补读原页前另行确认。商品价格、库存、销量需逐项核实，未公开时显示未知。</p>
       <div class="bar" style="margin-top:28px"><h2>专业数据工具箱</h2><a href="#agent-models">Agent 模型管理 →</a></div>
       ${[...platforms].map(([platform,items]) => `<details open>
         <summary>${esc(platform)} 工具箱 <small>· ${items.length} 个接口</small></summary>
@@ -372,6 +373,7 @@
       <div class="row"><button class="primary">保存接口配置</button><a href="#agent-debug">调试验证 →</a></div>
       <p>停用后，依赖该接口的新检索将暂停。已有商品快照仍可用于分析。</p></form>`;
     $('form').onchange = ({target}) => {
+      if (target.name === 'web_search') $('#providerFields').textContent = agent.searchFields[target.value];
       if (target.type === 'checkbox') target.nextElementSibling.textContent = target.checked ? '已启用' : '已停用';
     };
     $('form').addEventListener('invalid',e => { const box = e.target.closest('details'); if (box) box.open = true; },true);

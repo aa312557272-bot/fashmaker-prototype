@@ -616,7 +616,7 @@ billingTab=month/year/topup，初始及每次打开为 year。个人月付 99 �
 | `skills[].platforms / tools` | 按正文 @工具箱(1688) 提取去重平台，允许多次插入并保留各处原文，重复标记不增加调用或费用，动态读取 tools[].platform 下的接口。旧 tools ID 列表仅在无平台绑定时兼容。首次检索需 search，按需追加 detail，缺详情的追问只补 detail。移除引用后禁止专业检索，仍可使用启用的公共能力 |
 | `modelId` | 选品助手独立选择 kimi（Kimi K3，默认）、gpt、deepseek、claude。切换不改工具服务商、授权、Skill、安装或历史 |
 | `common[id]` | enabled 默认 true。web_search 选 Kimi Search、Tavily、Brave Search，web_fetch 选 Kimi Fetch、Firecrawl、Jina Reader，file_parse 使用本地文本解析。provider 默认各项首选。旧配置缺项自动补齐 |
-| `publicSource` | 公共模拟结果为 true，不复用为 1688 货源。已知链接只计划读取，公共搜索样例计划搜索及读取各一次。公共能力共用 boxRates[系统公共] |
+| `publicSource` | 公共模拟结果为 true，不复用为 1688 货源。已知链接只计划读取，初次搜索仅计一次。needsFetch 标记证据不足，pageRead 标记已补读。确认追加只调用一次 web_fetch，复用已核实结果为零次。公共能力共用 boxRates[系统公共] |
 | `boxRates[platform]` | 工具箱单价为 0–9999 整数点，默认 2，0 免费。按各平台调用次数乘以单价求和。正数在助手消息内显示意图、接口及次数、统一单价、合计和余额。可确认、调整需求或取消。确认前不查新商品，计划外补查在对话内单独确认，拒绝时保留既有结果。模型计费沿用原配置 |
 | `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
 | `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |

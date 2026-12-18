@@ -200,10 +200,15 @@ window.AgentRuntime = (() => {
     {id:'claude', name:'Claude', adapter:'tool_use'}
   ];
   const shared = [
-    {id:'web_search', name:'联网搜索', fields:'标题、摘要、来源链接', providers:['Kimi Search','Tavily','Brave Search']},
-    {id:'web_fetch', name:'网页读取', fields:'公开页面正文、来源时间', providers:['Kimi Fetch','Firecrawl','Jina Reader']},
-    {id:'file_parse', name:'文件解析', fields:'UTF-8 文本、CSV 行预览', providers:['本地文本解析']}
+    {id:'web_search', name:'联网搜索', fields:'标题、摘要、来源链接。可选正文、相关片段、站点、发布时间、图片、相关性及来源权威等级', providers:['Kimi Search','Tavily','Brave Search']},
+    {id:'web_fetch', name:'网页读取', fields:'页面标题、来源链接、公开正文。可从正文提取商品字段，保留可用的时间信息', providers:['Kimi Fetch','Firecrawl','Jina Reader']},
+    {id:'file_parse', name:'文件解析', fields:'UTF-8 文本、CSV 非空行数与前 5 行预览', providers:['本地文本解析']}
   ];
+  const searchFields = {
+    'Kimi Search':'Basic 可附正文。Pro 可返回站点、相关片段、相关性分数和来源权威等级。',
+    'Tavily':'按参数可返回正文、相关性分数、图片和可用的发布时间。',
+    'Brave Search':'可返回更多匹配片段。原型按摘要处理，需要核实商品字段时另读原页。'
+  };
   const publicBox = '系统公共';
   function binding(data) {
     return models.find(m => m.id === data.modelId) || models[0];
@@ -250,7 +255,20 @@ window.AgentRuntime = (() => {
     }
     const topic = catalog.find(c => c.aliases.test(question))?.key || question.match(/连衣裙|耳机|运动鞋|手机壳|露营灯|水杯|风扇|收纳盒/)?.[0];
     const carry = previous?.publicSource && !/1688/.test(question) && !external && !url && !topic;
-    if (carry && /刚才|这批|这些|对比|库存|销量|价格|分析/.test(question) && !/重新|刷新|联网/.test(question)) {
+    const verify = /核实|核对原页|读取原页|网页正文|材质|规格|库存|销量|上架|供应商/.test(question);
+    const same = (carry || (previous?.publicSource && topic && previous.topic === topic &&
+      (!external || previous.source === external))) && !url && !explicit && !/重新|刷新|换一批|1688/.test(question);
+    if (same && previous.topic && previous.source && (verify || /刚才|这批|这些|对比|价格|分析|评价/.test(question))) {
+      if (!previous.pageRead && (verify || previous.needsFetch)) {
+        const extra = commonRequest(data,['web_fetch'],previous.summary,
+          '搜索结果缺少核实所需的内容，仅补读一页原文，未公开的字段仍标为未知', planning,() => ({
+            role:'assistant', publicSource:true, pageRead:true, source:previous.source, topic:previous.topic,
+            summary:previous.source+' · '+previous.topic+' · 原页模拟样本',
+            offers:previous.offers.map((o,i) => ({...o, priceLabel:o.priceLabel || (previous.currency || '¥') + (i ? '29.90' : '19.90'),activityLabel:'示例评价 '+(i ? 86 : 132)+' 条'})),
+            text:'本地模拟原页显示基础款比升级款便宜 10，评价多 46 条。页面没有可核实的库存、销量或上架时间。其他未展示字段均未知。'
+          }));
+        return {...extra,supplement:true};
+      }
       return {tools:[], charges:[], estimate:0, points:0, cost:0, status:'成功', reason:'复用公开样本',
         replies:[{role:'assistant',text:previous.text}]};
     }
@@ -264,15 +282,22 @@ window.AgentRuntime = (() => {
     }
     const source = external || (/1688/.test(question) ? '1688' : '公开网络');
     const label = url ? '指定公开页面' : source + ' · ' + (topic || question.slice(0,60));
-    return commonRequest(data,url ? ['web_fetch'] : ['web_search','web_fetch'],label,
-      url ? '读取指定公开页面' : '使用公共工具定位来源，再读取一页正文',planning,() => {
+    return commonRequest(data,url ? ['web_fetch'] : ['web_search'],label,
+      url ? '读取指定公开页面' : '先搜索公开资料，正文足够时无需另读网页',planning,() => {
         const sample = topic === '随行保温杯' ? '500 ml 不锈钢保温杯' : topic === '通勤背包' ? '轻量通勤背包' : topic;
         if (!sample || url) return {role:'assistant',incomplete:true,text:'本地演示未访问互联网，没有对应的公开页面样本。请提供可核实的资料。'};
-        const text = '公开页面示例 · '+sample+'。基础款比升级款便宜 10，示例评价多 46 条。库存和实际销量未公开，不能据此判断热销排名。\n本地模拟，无真实来源链接或采集时间。';
-        const usd = /美国|美站|amazon|亚马逊/i.test(question);
+        // 模拟搜索正文和仅有摘要两类响应。真实适配器应按逐条证据判断。
+        const hasBody = data.common.web_search.provider !== 'Brave Search';
+        const currency = /美国|美站|amazon|亚马逊/i.test(question) ? 'US$' : '¥';
+        const prices = ['19.90','29.90'].map(value => currency + value);
         const offers = ['基础款','升级款'].map((variant,i) => ({name:sample+' · '+variant,
-          priceLabel:(usd ? 'US$' : '¥') + (i ? '29.90' : '19.90'), activityLabel:'示例评价 '+(i ? 86 : 132)+' 条'}));
-        return {role:'assistant', summary:label+' · 公开页面模拟样本', publicSource:true, text, offers};
+          ...(hasBody ? {priceLabel:prices[i],activityLabel:'示例评价 '+(i ? 86 : 132)+' 条'} : {})}));
+        const needsFetch = !hasBody || verify;
+        const text = (hasBody ? '搜索正文显示基础款比升级款便宜 10，评价多 46 条。' : '仅找到摘要，商品报价和评价尚未核实。') +
+          (needsFetch ? (data.common.web_fetch.enabled ? '可追加读取原页核实，无法保证获取未公开字段。' : '网页读取已停用，无法补查。') : '本次无需另读网页。') +
+          '库存及实际销量未知。仅为本地示例，未访问真实页面。';
+        return {role:'assistant', summary:label+' · 公开搜索模拟样本', publicSource:true, source, topic,
+          pageRead:false, currency, needsFetch, text, offers};
       });
   }
   function processRequest(data, skill, question, previous, product, images, planning) {
@@ -408,7 +433,7 @@ window.AgentRuntime = (() => {
 执行前核对任务范围、数据来源、已启用的能力和用户权限。区分参考来源与实际任务目标。不匹配时暂停无关调用，说明限制，推荐系统中确实可用的 Skill。切换前获得确认，保留相关输入和附件。没有匹配能力时说明可完成的部分。
 
 ## 4. 数据获取与公开检索
-优先复用仍适用的已核实数据。需要最新信息时，优先调用已授权的对应接口。没有匹配接口或缺少公开字段时，若系统已授权联网，主动使用公开搜索引擎定位来源，再抓取允许访问的公开网页，优先核对原始发布方和官方资料。
+优先复用仍适用的已核实数据。需要最新信息时，优先调用已授权的对应接口。没有匹配接口或缺少公开字段时，若系统已授权联网，优先核对原始发布方和官方资料。公开搜索返回的正文或片段足以核实所需字段时直接使用。仅有摘要、证据不足或需要核对原页时，才读取允许访问的公开网页。已有链接可直接读取。追加费用须先确认。
 搜索摘要仅用于发现线索。注明来源链接、查询时间和可获得的发布时间。不得绕过登录、验证码、付费墙、站点限制或管理员禁用的权限。不得向外部搜索服务提交私有资料、账号或密钥。
 
 ## 5. 事实与证据
@@ -434,6 +459,7 @@ window.AgentRuntime = (() => {
   };
   function config() {
     const data = JSON.parse(localStorage.getItem(key)) || structuredClone(defaults);
+    if (data.global === defaults.global.replace('优先核对原始发布方和官方资料。公开搜索返回的正文或片段足以核实所需字段时直接使用。仅有摘要、证据不足或需要核对原页时，才读取允许访问的公开网页。已有链接可直接读取。追加费用须先确认。', '主动使用公开搜索引擎定位来源，再抓取允许访问的公开网页，优先核对原始发布方和官方资料。')) data.global = defaults.global;
     if (data.global === legacyGlobal || data.global === '根据用户需求选择选品工具。仅使用授权数据，缺失字段标为未知，注明数据范围。') data.global = defaults.global;
     const assistant = data.skills.find(s => s.id === 'auto');
     const original = skills.find(s => s.id === 'auto');
@@ -495,5 +521,5 @@ window.AgentRuntime = (() => {
   }
   const plan = route.bind(null,true);
   const execute = route.bind(null,false);
-  return {models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  return {searchFields, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();
