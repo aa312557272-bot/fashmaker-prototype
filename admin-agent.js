@@ -96,7 +96,7 @@
     function refresh() {
       const {references,platforms,tools,error} = agent.resolveTools(textarea.value,config.tools);
       const tags = $('#toolBindings');
-      tags.innerHTML = platforms.map(id => `<button type="button" data-unbind="${esc(id)}">${esc(id)} 工具箱 ×</button>`).join('') +
+      tags.innerHTML = platforms.map(id => `<button type="button" title="移除正文中该工具箱的全部引用" data-unbind="${esc(id)}">${esc(id)} 工具箱 ×</button>`).join('') +
         references.map(id => `<button type="button" data-legacy="${esc(id)}">旧接口 · ${esc(id)} ×</button>`).join('');
       for (const button of tags.children) button.onclick = () => {
         const marker = button.hasAttribute('data-legacy') ? `@接口(${button.dataset.legacy})` : token(button.dataset.unbind);
@@ -140,8 +140,8 @@
       const refs = agent.resolveTools(textarea.value,config.tools).platforms;
       list.innerHTML = [...boxes].map(([id,items]) => {
         const active = items.filter(t => t.enabled).length;
-        return `<label><input type="checkbox" value="${esc(id)}" ${active && !refs.includes(id) ? '' : 'disabled'}>
-          <span><b>${esc(id)} 工具箱</b>　${badge(refs.includes(id) ? '已引用' : active + ' 个可用',active > 0)}
+        return `<label><input type="checkbox" value="${esc(id)}" ${active ? '' : 'disabled'}>
+          <span><b>${esc(id)} 工具箱</b>　${badge(!active ? '已停用' : refs.includes(id) ? '已引用，可再次插入' : active + ' 个可用',active > 0)}
           ${items.map(t => `<small>${esc(t.name)} · ${esc(t.fields)} · ${t.enabled ? money(t.cost)+'/批' : '已停用'}</small>`).join('')}</span></label>`;
       }).join('');
       filter.value = '';
@@ -237,7 +237,7 @@
       <button class="primary">保存配置</button></form>
       <dialog id="toolPicker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle">引用平台工具箱</h2>
-        <p>选择平台即可使用其已启用的接口。每轮根据需求选择接口，无需逐个勾选。</p>
+        <p>同一工具箱可在不同步骤重复插入。平台只关联一次，重复引用不额外计费。</p>
         <input type="search" id="searchTools" aria-label="搜索接口" placeholder="搜索平台、接口或字段">
         <div id="toolChoices"></div>
         <p id="noTools" hidden>没有匹配的工具箱，请尝试其他关键词。</p>
