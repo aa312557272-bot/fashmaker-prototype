@@ -14,6 +14,7 @@
   let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '', logUser = '';
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围。', skills],
+    categories: ['Skill 分类管理','按展示顺序管理分类。每个入口只显示该用户有可见 Skill 的分类。', categories],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
     models: ['Agent 模型管理','为选品助手选择推理模型。工具开关、点数和 Skill 单独维护。', models],
     tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
@@ -58,6 +59,51 @@
       return true;
     } catch (error) { $('[role=status]').textContent = error.message; }
   }
+  function categories(body, editing = null) {
+    const list = config.categories;
+    body.innerHTML = `<form class="row" style="margin-bottom:18px">
+      <label>${editing ? '编辑分类' : '新增分类'}<input name="categoryName" required maxlength="16" placeholder="输入分类名称" value="${esc(editing?.name || '')}"></label>
+      <button class="primary">${editing ? '保存名称' : '＋ 新增分类'}</button>
+      ${editing ? '<button type="button" id="discardCategory">取消</button>' : ''}
+      </form><section><div class="bar"><h2>分类列表</h2><a href="#agent-skills">管理 Skill →</a></div>
+      ${table(['分类名称','关联 Skill','已启用','选品 Skill 页','排序','操作'],list.map((c,i) => {
+        const items = config.skills.filter(s => s.categoryId === c.id);
+        const active = items.filter(s => s.enabled).length;
+        return `<tr><td><b>${esc(c.name)}</b></td><td>${items.length}</td><td>${active}</td>
+          <td>${badge(active ? '显示' : '隐藏',!!active)}</td>
+          <td><button data-up="${i}" ${i ? '' : 'disabled'}>上移</button><button data-down="${i}" ${i+1 === list.length ? 'disabled' : ''}>下移</button></td>
+          <td><button data-rename="${i}">编辑</button><button data-remove="${i}" ${items.length ? 'disabled' : ''}>删除</button></td></tr>`;
+      }).join(''))}
+      <p>「全部」固定在首位。首页和对话只统计已安装项。删除分类前请先移出所有关联 Skill，包括已停用项。</p></section>`;
+    const form = $('form'), field = form.elements.categoryName;
+    if (editing) {
+      field.focus();
+      $('#discardCategory').onclick = () => categories(body);
+    }
+    field.oninput = () => field.setCustomValidity('');
+    form.onsubmit = e => {
+      e.preventDefault();
+      const name = field.value.trim();
+      if (!name || name === '全部' || name === '未分类' || list.some(c => c.id !== editing?.id && c.name.toLowerCase() === name.toLowerCase())) {
+        field.setCustomValidity('请输入不重复的分类名，不能使用“全部”或“未分类”。');
+        field.reportValidity();
+        return;
+      }
+      update(data => {
+        if (editing) data.categories.find(c => c.id === editing.id).name = name;
+        else data.categories.push({id:crypto.randomUUID(),name});
+      }, '分类已保存');
+    };
+    root.querySelectorAll('[data-rename]').forEach(b => b.onclick = () => categories(body,list[b.dataset.rename]));
+    root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.remove);
+      if (confirm('删除空分类「'+list[i].name+'」？')) update(data => data.categories.splice(i,1),'分类已删除');
+    });
+    root.querySelectorAll('[data-up],[data-down]').forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.up ?? b.dataset.down), j = i + (b.hasAttribute('data-up') ? -1 : 1);
+      update(({categories}) => { [categories[i],categories[j]] = [categories[j],categories[i]]; },'分类顺序已更新');
+    });
+  }
   function skills(body) {
     const all = config.skills;
     body.innerHTML = metrics([
@@ -65,8 +111,9 @@
       ['默认预装', all.filter(s => s.preload && s.enabled && s.id !== 'auto').length],
       ['待用户安装', all.filter(s => !s.preload && s.enabled).length]
     ]) + `<section><div class="bar"><h2>选品助手</h2><button id="add" class="primary">＋ 新增 Skill</button></div>
-      ${table(['封面 / 名称 / 版本','发布状态','安装方式','操作'],all.map(s =>
+      ${table(['封面 / 名称 / 版本','分类','发布状态','安装方式','操作'],all.map(s =>
       `<tr><td><div class="row"><div class="coverThumb"></div><b>${esc(s.name)}</b> <small>v${s.version}</small></div></td>
+        <td>${s.id === 'auto' ? '系统内置' : esc(config.categories.find(c => c.id === s.categoryId)?.name || '未分类')}</td>
         <td>${badge(s.enabled ? '已启用' : '已停用', s.enabled)}</td>
         <td>${s.id === 'auto' ? '系统内置' : s.preload ? '默认预装' : '按需安装'}</td>
         <td>${s.id === 'auto' ? '' : `<button data-toggle="${s.id}">${s.enabled ? '停用' : '启用'}</button>`}<button data-edit="${s.id}">编辑</button>
@@ -214,6 +261,7 @@
     body.innerHTML = `<form class="skill-editor"><div class="bar"><h2>${item ? '编辑' : '新增'} Skill</h2><button type="button" id="cancel">返回列表</button></div>
       <div class="skill-meta"><div>
         <label>名称<input required maxlength="24" name="title" placeholder="例如，背包竞品分析" value="${esc(item?.name || '')}" ${builtIn ? 'readonly' : ''}></label>
+        ${builtIn ? '' : `<label>Skill 分类<select name="categoryId"><option value="">未分类（仅在全部中显示）</option>${options(config.categories,item?.categoryId)}</select></label>`}
         <label>功能说明 <small>展示在用户端卡片上</small><input required name="detail" maxlength="90" placeholder="简述这个 Skill 能帮助用户做什么" value="${esc(item?.detail || '')}"></label>
         ${item ? '' : '<p class="draft-hint">已预填通用选品内容。请按业务需要修改下方的任务目标、工具箱引用、筛选规则和回复格式。</p>'}
       </div><div>
@@ -285,7 +333,7 @@
         window.scrollTo(0,0);
         return;
       }
-      const next = {...base, name, detail, prompt, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
+      const next = {...base, name, detail, prompt, categoryId:builtIn ? '' : f.categoryId.value, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
         enabled: f.enabled.checked, preload: f.preload.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;

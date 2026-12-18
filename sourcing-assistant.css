@@ -112,7 +112,7 @@ body{display:grid;grid-template-columns:204px minmax(0,1fr)}
 .workspace-nav button[aria-pressed=true]{background:#294336;color:var(--accent)}
 #gallery{overflow:auto;padding:clamp(16px,3vw,44px)}
 #gallery h2{margin:22px 0;font-size:30px}
-#galleryCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:20px}
+#galleryCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:20px}
 #galleryCards button{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;border-radius:16px;background:var(--panel)}
 #galleryCards strong{font-size:17px;margin:15px 16px 4px}
 #galleryCards span{margin:0 16px 18px;font-size:13px}
@@ -133,3 +133,7 @@ body{display:grid;grid-template-columns:204px minmax(0,1fr)}
 .usage-plan strong{color:var(--accent)}
 .usage-plan ol{padding-left:22px;line-height:1.9;margin:10px 0}
 .usage-plan footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+.category-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.category-tabs button{padding:6px 14px;border-radius:22px;font-size:13px;background:transparent;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
+.category-tabs button[aria-pressed=true]{background:var(--accent);color:#15251a;border-color:var(--accent);font-weight:650}

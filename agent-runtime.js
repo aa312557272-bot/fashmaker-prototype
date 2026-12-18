@@ -467,10 +467,22 @@ window.AgentRuntime = (() => {
       platforms: ['1688'], tools: [], prompt: skill.id === 'auto' ? sourcingPrompt : '@工具箱(1688)\n\n' + initialContent(skill), version: 1
     }))
   };
+  const initialCategories = [
+    ['discovery','货源筛选',['sourcing','quote']],
+    ['analysis','商品分析',['product','competitor','data','volume']],
+    ['purchase','采购决策',['trial','cost','sample']],
+    ['supply','库存与供应商',['supply','supplier','shortage']]
+  ];
   function config() {
     const data = JSON.parse(localStorage.getItem(key)) || structuredClone(defaults);
     if (data.global === defaults.global.replace('优先核对原始发布方和官方资料。公开搜索返回的正文或片段足以核实所需字段时直接使用。仅有摘要、证据不足或需要核对原页时，才读取允许访问的公开网页。已有链接可直接读取。追加费用须先确认。', '主动使用公开搜索引擎定位来源，再抓取允许访问的公开网页，优先核对原始发布方和官方资料。')) data.global = defaults.global;
     if (data.global === legacyGlobal || data.global === '根据用户需求选择选品工具。仅使用授权数据，缺失字段标为未知，注明数据范围。') data.global = defaults.global;
+    if (!Array.isArray(data.categories)) {
+      data.categories = initialCategories.map(([id,name]) => ({id,name}));
+      for (const item of data.skills) {
+        item.categoryId = initialCategories.find(([, ,ids]) => ids.includes(item.id))?.[0] || '';
+      }
+    }
     const assistant = data.skills.find(s => s.id === 'auto');
     const original = skills.find(s => s.id === 'auto');
     if (assistant && [initialContent(original), original.detail].includes(assistant.prompt)) assistant.prompt = sourcingPrompt;

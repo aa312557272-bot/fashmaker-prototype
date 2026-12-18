@@ -518,11 +518,32 @@
     if (location.hash !== '#skills') renderChat();
   }
 
+  function renderCategoryList(id, items, categories, makeCard) {
+    const tabs = $(id+'Tabs'), grid = $(id);
+    const visible = new Set(items.map(s => s.categoryId));
+    const choices = [{id:'', name:'全部'}, ...categories.filter(c => visible.has(c.id))];
+    function select(categoryId) {
+      tabs.dataset.active = categoryId;
+      for (const btn of tabs.children) btn.setAttribute('aria-pressed', String(btn.dataset.id === categoryId));
+      const matches = items.filter(s => !categoryId || s.categoryId === categoryId);
+      grid.replaceChildren(...matches.map(makeCard));
+      if (!matches.length) grid.append(element('p','暂无可用 Skill','message-label'));
+    }
+    tabs.replaceChildren(...choices.map(c => {
+      const btn = element('button',c.name);
+      btn.type = 'button';
+      btn.dataset.id = c.id;
+      btn.onclick = () => select(c.id);
+      return btn;
+    }));
+    select(choices.some(c => c.id === tabs.dataset.active) ? tabs.dataset.active : '');
+  }
   function renderSkills() {
     const available = skills.filter(isInstalled);
-    $('galleryCards').replaceChildren(...skills.filter(skill => skill.enabled && skill.id !== 'auto').map(galleryCard));
-    $('homeSkills').replaceChildren(...available.filter(({ id }) => id !== 'auto').map(skill => skillCard(skill)));
-    $('dialogSkills').replaceChildren(...available.map(skill => skillCard(skill)));
+    const {categories} = runtime.config();
+    renderCategoryList('galleryCards',skills.filter(skill => skill.enabled && skill.id !== 'auto'),categories,galleryCard);
+    renderCategoryList('homeSkills',available.filter(s => s.id !== 'auto'),categories,s => skillCard(s));
+    renderCategoryList('dialogSkills',available,categories,s => skillCard(s));
     if (!$('mentions').hidden) updateMentions();
   }
 

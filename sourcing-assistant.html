@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FashMaker · 选品助手</title>
-  <link rel="stylesheet" href="sourcing-assistant.css?v=20261218-inline">
+  <link rel="stylesheet" href="sourcing-assistant.css?v=20261218-category">
   <script defer src="prototype-catalog.js"></script>
   <script defer src="account-store.js?v=agent2"></script>
   <script defer src="skill-cover.js?v=1"></script>
-<script defer src="agent-runtime.js?v=agent12"></script>
-  <script defer src="sourcing-assistant.js?v=20261218-public"></script>
+<script defer src="agent-runtime.js?v=agent13"></script>
+  <script defer src="sourcing-assistant.js?v=20261218-category"></script>
 <link rel="stylesheet" href="skill-cover.css?v=1">
 </head>
 <body>
@@ -30,6 +30,7 @@
     <button id="goBack" type="button">← 返回</button>
     <h2 id="galleryTitle">选品 Skill</h2>
     <p id="installStatus" role="status"></p>
+    <div id="galleryCardsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
     <div id="galleryCards"></div>
   </section>
   <section id="conversation" class="conversation" aria-label="选品对话">
@@ -39,7 +40,8 @@
       <div id="homeComposer"></div>
       <section class="skill-library" aria-labelledby="homeSkillsTitle">
         <h3 id="homeSkillsTitle">选品 Skill</h3>
-        <div id="homeSkills" class="skill-grid"></div>
+        <div id="homeSkillsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
+    <div id="homeSkills" class="skill-grid"></div>
       </section>
     </div>
     <div id="chatIntro" class="chat-intro" hidden></div>
@@ -68,7 +70,8 @@
 </main>
 <dialog id="skillDialog" aria-labelledby="skillTitle">
   <header><h2 id="skillTitle">切换 Skill</h2><button type="button" data-close>关闭</button></header>
-  <div id="dialogSkills" class="skill-grid"></div>
+  <div id="dialogSkillsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
+    <div id="dialogSkills" class="skill-grid"></div>
 </dialog>
 <dialog id="productDialog" aria-labelledby="productTitle">
   <header><h2 id="productTitle">从商品库选取</h2><button type="button" data-close>关闭</button></header>
