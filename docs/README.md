@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 商品详情长图 | [detail-page-flow.md](detail-page-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/index.html) |
 | 商品套图 | [product-suite-flow.md](product-suite-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/product-suite.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/product-suite.html) |
+| 图片复刻 | [操作流程](image-remix-flow.md) · [字段契约](developer-field-contract.md#图片复刻) · [后台提示词](image-remix-prompt.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/image-remix.html) · [查看源码](../image-remix.html) |
 | AI 换装 / 改姿势 / 多模特 / 多商品 | [ai-tryon-flow.md](ai-tryon-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/ai-tryon.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/ai-tryon.html) |
 | 穿搭分离 | [outfit-separation-flow.md](outfit-separation-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/outfit-separation.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/outfit-separation.html) |
 | 图文笔记 Agent | [graphic-notes-flow.md](graphic-notes-flow.md) | [打开 Demo](https://aa312557272-bot.github.io/fashmaker-prototype/graphic-notes.html) · [查看源码](https://github.com/aa312557272-bot/fashmaker-prototype/blob/main/graphic-notes.html) |

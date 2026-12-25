@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FashMaker · 图片复刻</title>
+<link rel="stylesheet" href="product-video.css"><link rel="stylesheet" href="image-remix.css">
+<script src="prototype-catalog.js"></script></head>
+<body><div class="app"><aside class="sidebar"></aside><main class="main">
+<header class="topbar"><div>图片创作 / <strong>图片复刻</strong></div><button class="ghost" id="historyBtn">历史记录</button><button class="ghost" id="newTask">＋ 新建任务</button></header>
+<div class="layout"><section class="config"><div class="config-scroll">
+<div class="section-kicker">IMAGE REMIX</div><h2>图片复刻</h2>
+<div class="field"><div class="line"><strong>商品图 <b>*</b></strong><span id="productsCount"></span></div>
+<div id="products"></div><div class="line" id="binding"></div></div>
+<div class="field"><div class="line"><label for="points">核心卖点 <b>*</b></label><button id="extract">✦ AI 生成</button></div>
+<textarea rows="5" id="points" placeholder="填写商品特点、材质和适用场景，或添加商品图后生成卖点草稿。"></textarea></div>
+<div class="field"><div class="line"><strong>风格参考图 <b>*</b></strong><span id="refsCount"></span></div>
+<div class="two"><button id="uploads" aria-pressed="true">上传</button><button id="links" aria-pressed="false">链接导入</button></div>
+<div id="linkBox" hidden><textarea rows="3" id="urls" placeholder="每行一个可公开访问的 HTTPS 图片直链"></textarea><button class="soft" id="importBtn">导入图片</button></div>
+<div id="refs"></div></div>
+<p class="help">本地支持 JPG、PNG、WEBP，单张不超过 10 MB。</p>
+<div class="field"><label>复刻程度</label><div class="two" id="levels">
+<button aria-pressed="true">参考排版<small>沿用布局与人物关系，配色跟随商品。</small></button>
+<button aria-pressed="false">高度复刻<small>保留构图、配色和细节，替换商品与卖点。</small></button></div></div>
+<details open id="extra"><summary>统一复刻要求（选填）</summary><textarea rows="3" maxlength="200" id="request" placeholder="例如，保持模特姿势，所有标题使用英文。"></textarea><div id="count"></div></details>
+<div class="two field"><div><label for="market">目标市场</label><select id="market"></select></div><div><label for="language">文案语言</label><select id="language"></select></div></div>
+<div class="two field"><div><label for="quality">清晰度</label><select id="quality"><option>2K</option><option>1K</option><option>4K</option></select></div><div><label for="ratio">画面比例</label><select id="ratio"></select></div></div>
+<p class="help">静态原型使用本机存储，卖点和出图均为演示。</p></div>
+<div class="config-dock"><div class="fm-model-field"><label for="model">图片模型</label><select id="model"><option>GPT Image 2.5 Sunburst</option><option>平台图片模型</option></select></div><p id="hint"></p><button class="primary" id="generate" disabled>✦ 生成</button></div></section>
+<section class="workspace"><div class="line"><span id="status">风格对照示例</span><button id="showDemo" class="ghost" hidden>查看示例</button></div>
+<div id="intro"><h1>图片复刻</h1><p>同一组商品图，按每张参考图的排版和风格，分别制作商品主图。</p></div>
+<div id="gallery"></div><button id="use" class="primary">✦ 体验示例</button><p id="note">使用示例商品与 3 张参考图填入配置</p>
+</section></div></main></div>
+<dialog id="modal"><header class="line"><strong id="heading"></strong><button id="close" aria-label="关闭">×</button></header><div id="content"></div></dialog>
+<div id="msg" role="status" hidden></div>
+<script src="prototype-generated-assets.js"></script><script src="shared-sidebar.js?v=20261225-image"></script><script src="custom-models.js?v=20261124-nav"></script><script src="image-remix.js"></script></body></html>

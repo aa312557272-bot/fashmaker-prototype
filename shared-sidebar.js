@@ -9,6 +9,7 @@
  const links = [
    ['详情长图','index.html','image'],
    ['商品套图','product-suite.html','square'],
+   ['图片复刻','image-remix.html','copy'],
    ['商品生视频','product-video.html','video'],
    ['爆款复刻','viral-remix.html','copy'],
    ['AI 换装','ai-tryon.html','outfit'],
