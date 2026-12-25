@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FashMaker · 图片复刻</title>
-<link rel="stylesheet" href="product-video.css"><link rel="stylesheet" href="image-remix.css">
+<link rel="stylesheet" href="product-video.css"><link rel="stylesheet" href="image-remix.css?v=upload3">
 <script src="prototype-catalog.js"></script></head>
 <body><div class="app"><aside class="sidebar"></aside><main class="main">
 <header class="topbar"><div>图片创作 / <strong>图片复刻</strong></div><button class="ghost" id="historyBtn">历史记录</button><button class="ghost" id="newTask">＋ 新建任务</button></header>
@@ -12,8 +12,6 @@
 <div class="field"><div class="line"><label for="points">核心卖点 <b>*</b></label><button id="extract">✦ AI 生成</button></div>
 <textarea rows="5" id="points" placeholder="填写商品特点、材质和适用场景，或添加商品图后生成卖点草稿。"></textarea></div>
 <div class="field"><div class="line"><strong>风格参考图 <b>*</b></strong><span id="refsCount"></span></div>
-<div class="two"><button id="uploads" aria-pressed="true">上传</button><button id="links" aria-pressed="false">链接导入</button></div>
-<div id="linkBox" hidden><textarea rows="3" id="urls" placeholder="每行一个可公开访问的 HTTPS 图片直链"></textarea><button class="soft" id="importBtn">导入图片</button></div>
 <div id="refs"></div></div>
 <p class="help">本地支持 JPG、PNG、WEBP，单张不超过 10 MB。</p>
 <div class="field"><label>复刻程度</label><div class="two" id="levels">
@@ -30,4 +28,4 @@
 </section></div></main></div>
 <dialog id="modal"><header class="line"><strong id="heading"></strong><button id="close" aria-label="关闭">×</button></header><div id="content"></div></dialog>
 <div id="msg" role="status" hidden></div>
-<script src="prototype-generated-assets.js"></script><script src="shared-sidebar.js?v=20261225-image"></script><script src="custom-models.js?v=20261124-nav"></script><script src="image-remix.js"></script></body></html>
+<script src="prototype-generated-assets.js"></script><script src="shared-sidebar.js?v=20261225-image"></script><script src="custom-models.js?v=20261124-nav"></script><script src="image-remix.js?v=upload3"></script></body></html>

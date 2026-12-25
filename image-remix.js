@@ -13,7 +13,7 @@ function picture(src,alt,click){
  return img
 }
 const limits={products:4,refs:20}
-const fields=['points','request','market','language','ratio','quality','model','urls']
+const fields=['points','request','market','language','ratio','quality','model']
 let task,busy=false,timer
 function notify(message){
  clearTimeout(timer);$('msg').textContent=message;$('msg').hidden=false
@@ -98,15 +98,9 @@ function level(index){
  Array.from($('levels').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
 }
 Array.from($('levels').children).forEach((b,i)=>b.onclick=()=>level(i))
-function tab(link){
- task.link=link;$('linkBox').hidden=!link
- $('uploads').setAttribute('aria-pressed',!link);$('links').setAttribute('aria-pressed',link)
- list('refs')
-}
-$('uploads').onclick=()=>tab(false);$('links').onclick=()=>tab(true)
 function reset(old){
  task={products:[],refs:[],productId:null,productName:'',...structuredClone(old),taskId:crypto.randomUUID()}
- delete task.results;delete task.createdAt;delete task.assets
+ delete task.link;delete task.urls;delete task.results;delete task.createdAt;delete task.assets
  for(const key of fields){
   const n=$(key)
   if(old)n.value=old[key]
@@ -115,7 +109,7 @@ function reset(old){
  }
  if(old)window.FashCustomModels?.restore(old.models)
  else window.FashCustomModels?.applyDefaults()
- $('extra').open=true;level(task.level||0);tab(!!task.link);render();demo()
+ $('extra').open=true;level(task.level||0);render();demo()
  document.querySelector('.config-scroll').scrollTop=0
 }
 $('newTask').onclick=()=>reset()
@@ -140,6 +134,16 @@ function render(){
  $('binding').replaceChildren()
  if(task.productId)$('binding').append(el('span','已关联 · '+task.productName),el('button','解除关联',()=>{unbind();render()}))
 }
+function action(label,callback){
+ const paths={
+  本地上传:'M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+  素材库:'M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2M3 18l3-7h16l-3 8H4Z',
+  商品库:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5'
+ }
+ const button=el('button',label,callback)
+ button.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[label]+'"/></svg>')
+ return button
+}
 function list(key){
  const box=$(key),items=task[key],product=key==='products'
  $(key+'Count').textContent=items.length+'/'+limits[key]
@@ -155,7 +159,6 @@ function list(key){
    tile.append(picture(src,name,()=>preview(src,name)),el('span',String(i+1)),remove);thumbs.append(tile)
   });box.append(thumbs)
  }
- if(!product&&task.link)return
  const drop=el('div'),actions=el('div'),file=el('input')
  file.type='file';file.multiple=true;file.accept='image/jpeg,image/png,image/webp';file.hidden=true
  drop.className='drop';actions.className='actions'
@@ -169,9 +172,9 @@ function list(key){
   drop.ondragleave=()=>drop.classList.remove('over')
   drop.ondrop=e=>{e.preventDefault();load(key,[...e.dataTransfer.files])}
   file.onchange=()=>load(key,[...file.files])
-  actions.append(el('button',items.length?'＋ 追加':'选择文件',()=>file.click()),el('button','从资产库选择',()=>pick(key,false)))
+  actions.append(action('本地上传',()=>file.click()),action('素材库',()=>pick(key,false)))
  }
- if(product)actions.append(el('button','商品库',()=>pick(key,true)))
+ if(product||items.length<limits[key])actions.append(action('商品库',()=>pick(key,true)))
  if(actions.children.length){drop.append(actions,file);box.append(drop)}
 }
 function pick(key,catalog){
@@ -182,7 +185,7 @@ function pick(key,catalog){
   const images=[...new Set([item.img,...(item.assets||[])].filter(s=>typeof s==='string'&&s))]
   if(!images.length)continue
   const b=el('button',null,()=>{
-   if(catalog){
+   if(catalog&&key==='products'){
     task.products=images.slice(0,4);task.productId=item.id;task.productName=item.name
     task.usp=[item.name,item.desc,[item.usp].flat().join('、')].filter(Boolean).join('\n')
     $('points').value=task.usp
@@ -191,7 +194,7 @@ function pick(key,catalog){
   })
   b.append(picture(images[0],item.name),el('small',item.name));choices.append(b)
  }
- open(catalog?'选择商品 · 替换当前图包与卖点':'资产库 · 仅引用图片',choices.children.length?choices:el('p','暂无图片，可先本地上传。'))
+ open(catalog?(key==='products'?'选择商品 · 替换当前图包与卖点':'商品库 · 仅引用封面作为参考图'):'素材库 · 仅引用图片',choices.children.length?choices:el('p','暂无图片，可先本地上传。'))
 }
 async function lock(fn){
  if(busy)return
@@ -201,33 +204,20 @@ async function lock(fn){
 }
 function load(key,files){
  return lock(async()=>{
-  let failed=0,remaining=[]
+  let failed=0
   for(let f of files){
    try{
     if(task[key].length>=limits[key])throw Error()
-    if(typeof f==='string'){
-     const url=new URL(f)
-     if(url.protocol!=='https:')throw Error()
-     const response=await fetch(url,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'no-referrer'})
-     if(!response.ok)throw Error()
-     f=await response.blob()
-    }
     if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>10485760)throw Error()
     const img=await createImageBitmap(f),c=el('canvas')
     const scale=Math.min(1,1200/Math.max(img.width,img.height))
     c.width=Math.max(1,img.width*scale);c.height=Math.max(1,img.height*scale)
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close()
     task[key].push(c.toDataURL('image/webp',.88))
-   }catch{failed++;if(typeof f==='string')remaining.push(f)}
+   }catch{failed++}
   }
-  if(files.some(f=>typeof f==='string'))$('urls').value=remaining.join('\n')
-  if(failed)notify(failed+' 张未导入，请检查数量、格式、大小或链接跨域限制')
+  if(failed)notify(failed+' 张未导入，请检查数量、格式和大小')
  })
-}
-$('importBtn').onclick=()=>{
- const urls=$('urls').value.trim().split(/\s+/)
- if(!urls[0])return notify('请先填写图片直链')
- load('refs',urls)
 }
 const database=new Promise(resolve=>{
  const req=indexedDB.open('fm-image-remix',1)

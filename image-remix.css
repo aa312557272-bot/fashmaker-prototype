@@ -11,13 +11,17 @@
 #levels button{text-align:left;font-weight:600;padding:13px}
 small{display:block;font-weight:400;margin-top:5px}
 #extract,#binding button{color:#91e8b3;background:none;border:none}
-.drop,#extra{padding:15px;border-radius:12px;margin:12px 0;border:1px solid #374039}
+.drop,#extra{padding:12px;border-radius:14px;margin:12px 0;border:1px solid #374039}
 .drop{cursor:pointer;text-align:center;background:#191c1a;border:1px dashed #576159}
 .drop svg{display:block;margin:0 auto 6px;color:#a6e3be}
-.actions{justify-content:center;flex-wrap:wrap;margin-top:12px}
-.actions button{font-size:12px;padding:7px}
+.actions{gap:8px}
+.drop small+.actions{margin-top:18px}
+.actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 0;border:0;background:#272b29;font-size:13px;white-space:nowrap}
+.actions button:hover{background:#314439;color:#bef6d4}
+.actions svg{flex-shrink:0}
+@media(max-width:360px){.actions{gap:4px}.actions button{font-size:12px;gap:3px}}
 #extra summary{cursor:pointer}
-#request,#urls{margin:12px 0 5px}
+#request{margin:12px 0 5px}
 #count{text-align:right}
 .config textarea{width:100%;min-height:80px;resize:vertical;line-height:1.6}
 .thumbs,#choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
