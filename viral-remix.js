@@ -180,4 +180,5 @@ $('historyBtn').onclick=async()=>{try{const list=await history();$('historyItems
 $('newTask').onclick=reset;$('newResult').onclick=reset;document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$(button.dataset.close).close());
 try{if(window.name.startsWith('fashmaker-asset-product:')){const product=JSON.parse(window.name.slice('fashmaker-asset-product:'.length));window.name='';fillProduct(product)}}catch{}
 syncMode();validate();
+if(new URLSearchParams(location.search).get('mode')==='full')switchMode(true);
 })();

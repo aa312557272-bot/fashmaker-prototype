@@ -114,7 +114,7 @@
 
 | 字段 | 规则 | 默认 |
 | --- | --- | --- |
-| mode | structure / full，旧记录无字段按 structure | structure |
+| mode | structure / full，旧记录无字段按 structure，入口参数 mode=full 时选中完全复刻 | structure |
 | source | 同结构复刻三种入口，必选一个，时长与画幅跟随原视频 | 空 |
 | swaps | 商品、人物、场景至少一类，每类一张，沿用商品图格式和单图大小限制。商品还可从商品库选首图，只有库商品带 productId | 空 |
 | request | 生成要求，选填，最多 200 字符，实时计数 | 折叠、空 |
