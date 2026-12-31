@@ -56,5 +56,5 @@ window.SkillCover = (() => {
     else store('get',skill.coverId).then(show).catch(fallback);
     return image;
   }
-  return {render, save: (key,file) => store('put',key,file), remove: key => store('delete',key)};
+  return {render, read: key => store('get',key), save: (key,file) => store('put',key,file), remove: key => store('delete',key)};
 })();

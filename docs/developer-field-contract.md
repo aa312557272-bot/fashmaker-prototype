@@ -619,6 +619,8 @@ V3.0 补充见[研究工作台](sourcing-workbench-flow.md)。展示形式由 Ag
 
 ## 总后台 Agent 管理
 
+新增与编辑 Skill 均可多选上传参考附件，默认空，共最多 10 个，拒绝同名、空文件及不支持的扩展名。图片 JPG/JPEG、PNG、WebP、GIF ≤10 MiB，视频 MP4、MOV、WebM ≤100 MiB，文件 PDF、DOC(X)、XLS(X)、PPT(X)、TXT、CSV、MD、JSON ≤20 MiB。附件元数据保存在 skills[].attachments，二进制按独立 UUID 存入本机 IndexedDB，与封面分开。
+
 [ZIP 导入](admin-agent-flow.md#导入-skill-压缩包)每次一个 ZIP，最大 10 MiB，1–50 个定义文件、1–50 条记录，定义解压累计不超过 2 MiB。必填名称、说明、正文。名称最多 24 字符，说明超过 90 字符提示并截取，重名、缺项、超长名称跳过。可选记录默认勾选，统一分类默认未分类。新 UUID，版本 1，停用、不预装、无自定义封面，忽略包内授权及发布字段。
 
 [流程与验收](admin-agent-flow.md) · 前后台同源共享 localStorage 的 `fashmaker-agent-config-v1`。仅模拟配置，默认 1 个通用助手、10 个预装、2 个按需专项。

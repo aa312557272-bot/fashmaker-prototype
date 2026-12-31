@@ -387,6 +387,13 @@
         <div class="row"><button type="button" id="uploadCover"></button><button type="button" id="resetCover">恢复默认</button></div>
         <small>建议 2:1 横图，支持 JPG、PNG、WebP</small>
       </div></div>
+      <div class="skillFiles">
+        <div class="bar"><b>参考附件</b><small id="fileCount"></small></div>
+        <p>可添加商品示例、演示视频和分析资料。附件随配置保存在本机，不会自动发送给模型。</p>
+        <div class="row" id="fileActions"></div>
+        <small id="fileHint" aria-live="polite"></small>
+        <div id="fileList"></div>
+      </div>
       <label for="skillContent">Skill 内容 <small>支持 Markdown</small></label>
       <textarea id="skillContent" name="specific" required rows="16" spellcheck="false" placeholder="填写输入、执行步骤和输出要求">${esc(base.prompt)}</textarea>
       <div class="row toolBar">
@@ -412,6 +419,66 @@
       </dialog>`;
     const form = $('form'), f = form.elements, submit = $('form .primary');
     const refreshTools = toolEditor(f.specific);
+    const originalFiles = base.attachments || [];
+    const attachments = [...originalFiles], blobs = new Map(), urls = new Set();
+    const list = $('#fileList'), hint = $('#fileHint'), counter = $('#fileCount');
+    const release = () => { urls.forEach(url=>URL.revokeObjectURL(url)); urls.clear(); };
+    const watcher = new MutationObserver(()=>{
+      if(!form.isConnected){release();watcher.disconnect()}
+    });
+    watcher.observe(root,{childList:true,subtree:true});
+    function drawFiles(){
+      release();
+      list.replaceChildren();
+      counter.textContent = attachments.length+' / 10';
+      for(const a of attachments){
+        const row=document.createElement('div');
+        row.className='skillResource';
+        row.innerHTML=`<div class="mediaSlot"></div><div><b>${esc(a.name)}</b><br><small>${a.kind} · ${Math.ceil(a.size/1024)} KB</small></div><button type="button">移除</button>`;
+        row.querySelector('button').onclick=()=>{
+          if(submit.disabled)return;
+          attachments.splice(attachments.indexOf(a),1);blobs.delete(a.id);hint.textContent='';drawFiles();
+        };
+        list.append(row);
+        const slot=row.firstElementChild;
+        Promise.resolve(blobs.get(a.id)||SkillCover.read(a.id)).then(file=>{
+          if(!row.isConnected)return;
+          if(!file)throw Error();
+          const url=URL.createObjectURL(file);urls.add(url);
+          const link=document.createElement('a');link.href=url;link.download=a.name;link.textContent='下载';
+          row.children[1].append('　',link);
+          if(a.kind==='文件'){slot.textContent=a.name.split('.').pop().toUpperCase();return}
+          const media=document.createElement(a.kind==='图片'?'img':'video');
+          media.controls=true;media.preload='metadata';media.alt=a.name;
+          media.onerror=()=>slot.textContent='无法预览';
+          media.src=url;slot.append(media);
+        }).catch(()=>slot.textContent='附件不可用');
+      }
+    }
+    for(const [kind,types,max] of [['图片','jpg jpeg png webp gif',10],['视频','mp4 mov webm',100],['文件','pdf doc docx xls xlsx ppt pptx txt csv md json',20]]){
+      const button=document.createElement('button'), picker=document.createElement('input');
+      button.type='button';button.textContent='＋ 上传'+kind;
+      picker.type='file';picker.multiple=true;picker.hidden=true;picker.id='skill'+kind;
+      picker.accept=types.split(' ').map(t=>'.'+t).join(',');
+      button.title=picker.accept+' · 单个最多 '+max+' MB';
+      button.onclick=()=>picker.click();
+      picker.onchange=()=>{
+        const errors=[];
+        for(const file of picker.files){
+          if(attachments.length>=10){errors.push('最多 10 个附件');break}
+          if(!file.size||file.size>max*1024*1024||!types.split(' ').includes(file.name.split('.').pop().toLowerCase())||!file.name.includes('.')){
+            errors.push(file.name+' 请选择非空的 '+picker.accept+'，单个不超过 '+max+' MB');continue;
+          }
+          if(attachments.some(a=>a.name===file.name)){errors.push(file.name+' 已存在');continue}
+          const id=crypto.randomUUID();
+          attachments.push({id,name:file.name,size:file.size,kind});blobs.set(id,file);
+        }
+        picker.value='';hint.textContent=errors.join('；');drawFiles();
+      };
+      $('#fileActions').append(button,picker);
+    }
+    $('#fileActions').insertAdjacentHTML('afterend','<small>单个图片 ≤ 10 MB · 视频 ≤ 100 MB · 文件 ≤ 20 MB，可多选</small>');
+    drawFiles();
     let coverId = item?.coverId || null, draft = null;
     function preview() {
       $('#coverPreview').replaceChildren(SkillCover.render({engine: base.engine,coverId},draft));
@@ -450,26 +517,29 @@
         window.scrollTo(0,0);
         return;
       }
-      const next = {...base, name, detail, prompt, categoryId:builtIn ? '' : f.categoryId.value, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
+      const next = {...base, attachments, name, detail, prompt, categoryId:builtIn ? '' : f.categoryId.value, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
         enabled: f.enabled.checked, preload: f.preload.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;
+      let committed = false;
+      const pendingFiles = new Map(blobs);
+      if(draft)pendingFiles.set(next.coverId,draft);
+      form.inert=true;
       try {
-        if (draft) await SkillCover.save(next.coverId, draft);
-        if (!form.isConnected) {
-          if (draft) await SkillCover.remove(next.coverId);
-          return;
-        }
-        const saved = update(data => {
+        for(const [id,file] of pendingFiles)await SkillCover.save(id,file);
+        if (!form.isConnected) return;
+        committed = update(data => {
           if (item) data.skills[data.skills.findIndex(s => s.id === item.id)] = next;
           else data.skills.push(next);
           selected = next.id;
         });
-        if (!saved && draft) await SkillCover.remove(next.coverId);
-        if (saved && item?.coverId && item.coverId !== next.coverId) await SkillCover.remove(item.coverId);
       } catch {
-        if (form.isConnected) $('[role=status]').textContent = '封面保存失败，请检查浏览器存储空间。';
+        if (form.isConnected) hint.textContent = '附件或封面保存失败，请检查浏览器存储空间。';
       } finally {
+        const obsolete=originalFiles.filter(a=>!attachments.includes(a)).map(a=>a.id);
+        if(item?.coverId && item.coverId!==next.coverId)obsolete.push(item.coverId);
+        await Promise.allSettled([...(committed?obsolete:pendingFiles.keys())].map(id=>SkillCover.remove(id)));
+        form.inert=false;
         submit.disabled = false;
         window.scrollTo(0,0);
       }
