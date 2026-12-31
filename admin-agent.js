@@ -145,7 +145,7 @@
       ['全部 Skill', all.length], ['已启用', all.filter(s => s.enabled).length],
       ['默认预装', all.filter(s => s.preload && s.enabled && s.id !== 'auto').length],
       ['待用户安装', all.filter(s => !s.preload && s.enabled).length]
-    ]) + `<section><div class="bar"><h2>选品助手</h2><button id="add" class="primary">＋ 新增 Skill</button></div>
+    ]) + `<section><div class="bar"><h2>选品助手</h2><button id="importZip">导入 ZIP</button><button id="add" class="primary">＋ 新增 Skill</button></div>
       ${table(['封面 / 名称 / 版本','分类','发布状态','安装方式','操作'],all.map(s =>
       `<tr><td><div class="row"><div class="coverThumb"></div><b>${esc(s.name)}</b> <small>v${s.version}</small></div></td>
         <td>${s.id === 'auto' ? '系统内置' : esc(config.categories.find(c => c.id === s.categoryId)?.name || '未分类')}</td>
@@ -157,12 +157,16 @@
     root.querySelectorAll('.coverThumb').forEach((node,i) => node.append(SkillCover.render(all[i])));
     root.querySelectorAll('[data-toggle]').forEach(btn => btn.onclick = () => {
       const skill = all.find(s => s.id === btn.dataset.toggle);
+      if(!skill.enabled && agent.resolveTools(skill.prompt,config.tools).error){
+        $('[role=status]').textContent='请先编辑并修复无效的工具箱引用。';return;
+      }
       update(data => {
         const target = data.skills.find(s => s.id === skill.id);
         target.enabled = !target.enabled;
         target.version++;
       }, `「${skill.name}」已${skill.enabled ? '停用' : '启用'}`);
     });
+    $('#importZip').onclick = importSkills;
     $('#add').onclick = () => edit(body);
     root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () =>
       edit(body, all.find(s => s.id === btn.dataset.edit)));
@@ -243,6 +247,84 @@
     };
     refresh();
     return refresh;
+  }
+  function importSkills() {
+    const modal = document.createElement('dialog');
+    modal.style.cssText='width:min(650px,94vw);max-height:85vh;padding:24px;border:1px solid #69776d;border-radius:18px;color:inherit;background:inherit;background-color:Canvas;color:CanvasText';
+    modal.innerHTML = `<div class="bar"><h2>导入 Skill 压缩包</h2><button id="zipClose">关闭</button></div>
+      <p><a href="skill-import-example.zip" download>下载示例包</a> · 选择 ZIP（最多 10 MB），支持 skills.json 或一个或多个 SKILL.md。仅读取定义，不执行脚本。重名跳过，导入后默认停用、未预装。</p>
+      <input aria-label="选择 ZIP" type="file" accept=".zip">
+      <label>归入分类<select><option value="">未分类</option>${options(config.categories)}</select></label>
+      <p aria-live="polite"></p><div class="zipRows" style="max-height:40vh;overflow:auto;overflow-wrap:anywhere"></div>
+      <footer class="bar"><small>展开检查正文和工具权限后再启用</small><button class="primary" disabled>确认导入</button></footer>`;
+    root.append(modal);
+    modal.onclose=()=>modal.remove();
+    modal.querySelector('#zipClose').onclick=()=>modal.close();
+    const file=modal.querySelector('input'), submit=modal.querySelector('.primary'), list=modal.querySelector('.zipRows'), note=modal.querySelector('[aria-live]');
+    file.onchange=async()=>{
+      const blob=file.files[0];
+      submit.disabled=true; list.replaceChildren(); note.textContent='正在检查文件…'; file.disabled=true;
+      try {
+        if(!blob || !/\.zip$/i.test(blob.name)||blob.size>10*1024*1024) throw Error('请选择 10 MB 以内的 ZIP。');
+        const zip=await SkillArchive.Zip.loadAsync(blob);
+        const files=Object.values(zip.files).filter(f=>!f.dir&&!f.name.includes('__MACOSX/'));
+        const manifests=files.filter(f=>/(^|\/)skills\.json$/i.test(f.name));
+        const defs=manifests.length?manifests:files.filter(f=>/(^|\/)skill\.md$/i.test(f.name));
+        if(!defs.length||defs.length>50) throw Error('请提供 1–50 个有效定义文件。');
+        let total=0;
+        const records=[];
+        for(const f of defs){
+          const bytes=await new Promise((resolve,reject)=>{
+            const stream=f.internalStream('uint8array'), chunks=[];
+
+            stream.on('data',chunk=>{
+              total+=chunk.length;
+              if(total>2097152){stream.pause();reject(Error('定义解压后合计不能超过 2 MB。'));return}
+              chunks.push(chunk);
+            }).on('error',reject).on('end',()=>resolve(new Blob(chunks))).resume();
+          });
+          const raw=new TextDecoder('utf-8',{fatal:true}).decode(await bytes.arrayBuffer()).replace(/\r\n/g,'\n');
+          if(manifests.length){
+            const obj=JSON.parse(raw);
+            records.push(...(Array.isArray(obj)?obj:obj.skills||[obj]));
+          }else{
+            const match=raw.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*\n([\s\S]*)$/);
+            if(!match)throw Error(f.name+' 缺少 YAML 头（name、description）。');
+            records.push({...SkillArchive.parse(match[1],{maxAliasCount:0}),prompt:match[2]});
+          }
+        }
+        if(!records.length||records.length>50)throw Error('每次可导入 1–50 个 Skill。');
+        const seen=new Set(config.skills.map(s=>s.name.toLowerCase())), rows=[];
+        function count(){
+          const n=rows.filter(r=>r.box.checked).length;
+          submit.disabled=!n; note.textContent='共 '+records.length+' 项 · 已选 '+n+' 项 · 跳过 '+(records.length-rows.length)+' 项';
+        }
+        for(const obj of records){
+          const str=v=>typeof v==='string'?v.trim():'';
+          const name=str(obj?.name), detail=str(obj?.description||obj?.detail), prompt=str(obj?.prompt);
+          const {platforms,tools,error}=agent.resolveTools(prompt,config.tools);
+          const issue=!name||!detail||!prompt?'缺少名称、说明或正文':name.length>24?'名称超过 24 字':seen.has(name.toLowerCase())?'同名跳过':'';
+          const row=document.createElement('div');
+          row.style.cssText='border-top:1px solid #8885;padding:12px 0';
+          row.innerHTML=`<label><input type="checkbox" ${issue?'disabled':'checked'}> ${esc(name||'未命名')}</label>
+            <small>${esc(issue||(error?'需修复工具箱引用':platforms.join(' / ')||'仅公共工具'))}</small>
+            <details><summary>${esc(detail.slice(0,90))}${detail.length>90?'（卡片截至 90 字）':''}</summary><pre style="white-space:pre-wrap">${esc(prompt)}</pre></details>`;
+          list.append(row);
+          if(issue)continue;
+          seen.add(name.toLowerCase());
+          const box=row.querySelector('input');box.onchange=count;
+          rows.push({box,item:{...newSkillDefaults,id:crypto.randomUUID(),version:1,name,detail:detail.slice(0,90),prompt,platforms,tools,enabled:false,preload:false}});
+        }
+        count();
+        submit.onclick=()=>{
+          const chosen=rows.filter(r=>r.box.checked);
+          if(update(data=>data.skills.push(...chosen.map(r=>({...r.item,categoryId:modal.querySelector('select').value}))),'已导入 '+chosen.length+' 个 Skill，请检查后启用')) modal.remove();
+          else note.textContent='保存失败，请检查本地容量或刷新后重试。';
+        };
+      }catch(e){note.textContent='无法导入，请检查 ZIP 和文件格式。'+e.message.slice(0,160)}
+      finally{file.disabled=false}
+    };
+    modal.showModal();
   }
   const newSkillDefaults = {
     engine: 'auto',

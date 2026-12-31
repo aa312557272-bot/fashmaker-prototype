@@ -43,7 +43,7 @@
 
   function lock(value) {
     busy = value;
-    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary']) {
+    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','studyMode','savedItems']) {
       $(id).disabled = value;
     }
     renderDraft();
@@ -183,7 +183,120 @@
     return grid;
   }
 
+  const board=$('studyBoard');
+  const action=(label,fn,style)=>{
+    const b=element('button',label,style);b.type='button';b.onclick=fn;return b;
+  };
+  const modes=[['找货源','找 60 元以内的通勤背包，查看库存和起订量'],['对比商品','对比保温杯的单价、库存和起订量'],['TikTok 选品','研究 TikTok 美国站通勤背包的价格和评价'],['Amazon 市场','分析亚马逊美国站保温杯的价格和评价']];
+  for(const [label,q] of modes)$('scenes').append(action(label,()=>{
+    if(!input.value.trim())input.value=q;
+    input.focus();input.select();
+  }));
+  function closeBoard(){
+    board.hidden=true;document.body.classList.remove('studying');
+  }
+  function openBoard(title){
+    board.hidden=false;document.body.classList.add('studying');
+    const head=element('header');
+    head.append(element('h2',title),action('收起',closeBoard));
+    board.replaceChildren(head);board.scrollTop=0;
+  }
+  const favoritesKey=()=> 'fm-research-saved:'+FashAccountStore.current().id;
+  const favorites=()=>JSON.parse(localStorage.getItem(favoritesKey())||'[]');
+  function candidate(item){
+    const o=item.offer, card=element('section',null,'studyItem');
+    const check=o.listingStatus==='已下架'||o.stock===0||o.stock<o.moq?'暂缓采购':o.listingStatus==='在售'&&o.stock>=o.moq?'可询价':'待核实';
+    card.append(element('small',item.source+'  /  '+check),element('h3',o.name),
+      element('strong',o.priceLabel||'价格未知'),element('span','   '+(o.salesLabel||o.activityLabel||'销量未知')));
+    const detail=element('details');
+    detail.append(element('summary','查看依据与风险'),element('p',item.summary),
+      element('p',[o.supplier,o.listingStatus,'库存 '+(o.stock??'未知'),'起订 '+(o.moq??'未知'),o.moq&&Number.isFinite(o.price)?'首批约 ¥'+(o.price*o.moq).toFixed(2)+'（未含运费）':'',o.activityLabel].filter(Boolean).join(' · ')),
+      element('p',o.risk||'需向供应商核实质量、供货与报价。评价数不能推算销量。'));
+    card.append(detail);
+    const calc=element('details');
+    calc.innerHTML='<summary>单件利润试算</summary><small>按同一币种填写，含物流、佣金和其他成本</small>';
+    const fields=['售价','采购价','其他成本'].map(label=>{
+      const l=element('label',label), n=element('input');n.type='number';n.min=0;n.step='0.01';l.append(n);calc.append(l);return n;
+    });
+    if(Number.isFinite(o.price))fields[1].value=o.price;
+    const out=element('strong','待补充金额');calc.append(out);
+    calc.oninput=()=>{
+      const [price,cost,extra]=fields.map(n=>n.valueAsNumber), profit=price-cost-extra;
+      out.textContent=price>0&&cost>=0&&extra>=0?'预估贡献利润 '+profit.toFixed(2)+' · '+(profit/price*100).toFixed(1)+'%':'请填齐非负金额，售价须大于零';
+    };
+    const saved=()=>favorites().some(x=>x.key===item.key);
+    const star=action(saved()?'取消收藏':'收藏',()=>{
+      try{
+        const keep=!saved();
+        localStorage.setItem(favoritesKey(),JSON.stringify(keep?[item,...favorites()]:favorites().filter(x=>x.key!==item.key)));
+        if(board.dataset.mode==='saved')showSaved();
+        else star.textContent=keep?'取消收藏':'收藏';
+      }catch{star.textContent='存储不足，未保存'}
+    });
+    const handoff=action('确认经营 →',()=>{
+      if(!confirm('将「'+o.name+'」带到商品库编辑？仅预填名称，请补充自有图片和核实后的资料，保存后才创建商品。'))return;
+      sessionStorage.setItem('fm-sourcing-transfer',JSON.stringify({name:o.name,key:item.key,task:item.task}));
+      location.href='asset-library.html#sourcing-draft';
+    },'primary');
+    card.append(calc,star,handoff);
+    if(item.topic)card.append(action('找 1688 同类货源',()=>{
+      if(busy)return;
+      if(!input.value.trim()){skillId='auto';renderChat();input.value='在1688找'+item.topic+'，核查库存和起订量'}
+      closeBoard();input.focus();
+    }));
+    return card;
+  }
+  function showSaved(){
+    if(busy)return;
+    openBoard('选品收藏');board.dataset.mode='saved';
+    const items=favorites();
+    board.append(element('p',items.length?'本机快照 · '+items.length+' 件':'还没有收藏。在研究结果中点击「收藏」即可保存。'),...items.map(candidate));
+  }
+  $('savedItems').onclick=showSaved;
+  function study(msg){
+    if(pending)return;
+    openBoard('选品研究');board.dataset.mode='study';
+    $('conversation').scrollTop=$('conversation').scrollHeight;
+    const versions=chat.messages.filter(m=>m.summary);
+    const choose=element('select');choose.setAttribute('aria-label','研究批次');
+    versions.forEach((m,i)=>choose.add(new Option('第 '+(i+1)+' 批 · '+m.summary,i,false,m===msg)));
+    choose.onchange=()=>study(versions[choose.selectedIndex]);
+    board.append(choose,element('small','本机模拟 · 切换批次仅回看，追问使用最新结果'));
+    const items=msg.offers||[], source=msg.source||'1688';
+    board.append(element('p','✓ 需求确认　✓ 样本筛选　✓ 汇总完成','studyPath'),element('h3',items.length+' 件候选  /  '+source),element('p',msg.text));
+    if(msg.publicSource && items.length){
+      const evidence=element('section',null,'studyItem');
+      evidence.append(element('small','平台专项 · 仅依据本批公开示例'),element('h3',/TikTok|抖音/i.test(source)?'短视频带货验证':/Amazon|亚马逊/i.test(source)?'搜索需求验证':'公开报价对比'));
+      for(const offer of items)evidence.append(element('p',[offer.name,offer.priceLabel||'价格未知',offer.activityLabel||'评价未知'].join(' · ')));
+      evidence.append(element('p',/TikTok|抖音/i.test(source)?'建议比对实拍演示与达人带货分布。缺少视频成交、达人集中度与近期销量，暂不能判断增长。':/Amazon|亚马逊/i.test(source)?'建议核对核心搜索词、自然排名和差评主题。缺少搜索量和销量趋势，暂不能判断市场空间。':'需核实报价适用规格、时间及来源。'));
+      board.append(evidence);
+    }
+    if(!items.length)board.append(element('p','本批暂无候选，可调整条件重新查询。'));
+    if(items.length&&!msg.publicSource)board.append(renderComparison(items));
+    for(const offer of items){
+      const {image,...snapshot}=offer;
+      board.append(candidate({offer:snapshot,source,topic:msg.publicSource?msg.topic:null,summary:msg.summary,task:chat.id,key:JSON.stringify([source,offer.name,offer.supplier])}));
+    }
+  }
+  async function progress(){
+    const box=element('article',null,'message assistant');
+    box.setAttribute('aria-live','polite');
+    let stop=false;
+    const cancel=action('停止研究',()=>{stop=true;cancel.disabled=true});
+    $('messages').append(box);
+    const stages=['复核权限与预算','准备本地示例数据','准备对比与分析'];
+    const bar=element('progress');bar.max=stages.length;
+    for(const step of stages){
+      bar.value=stages.indexOf(step)+1;
+      box.replaceChildren(element('strong','模拟研究 '+bar.value+'/3 · '+step),bar,cancel);
+      $('conversation').scrollTop=$('conversation').scrollHeight;
+      await new Promise(done=>setTimeout(done,430));
+      if(stop)break;
+    }
+    box.remove();return !stop;
+  }
   function renderChat() {
+    if(!inConversation)closeBoard();
     closeGallery();
     const skill = skills.find((item) => item.id === skillId);
     $('pointQuote').textContent = `${runtime.binding(runtime.config()).name} · 工具箱按次计点，扣点前确认 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
@@ -218,7 +331,7 @@
         node.append(element('p', text));
       }
       if (message.summary) {
-        node.append(element('strong', message.summary));
+        node.append(element('strong', message.summary),action('打开研究工作台',()=>study(message),'studyLink'));
         if (message.offers.length) node.append(renderOffers(message.offers), renderComparison(message.offers));
         node.append(element('p', message.text));
       }
@@ -276,7 +389,7 @@
       };
       $('analysisActions').prepend(extra);
     }
-    $('conversation').scrollTop = $('conversation').scrollHeight;
+    $('conversation').scrollTop = inConversation ? $('conversation').scrollHeight : 0;
   }
 
   function resetDraft() {
@@ -350,7 +463,8 @@
       return;
     }
     lock(true);
-    const user = { role: 'user', text: question, images, product };
+    const display=$('studyMode').value;
+    const user = { display, role: 'user', text: question, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
     const skill = runtime.config().skills.find(item => item.id === skillId);
     if (!skill || !isInstalled(skill) || skill.version !== skills.find(item => item.id === skillId)?.version) {
@@ -373,6 +487,7 @@
     const transcript = [{...user, skillId}];
     let issue = plan.error || checkBudget();
     if (!issue && plan.estimate) {
+      closeBoard();
       const snapshot = JSON.stringify(runtime.config());
       const approval = await approve(plan, user, skill);
       if (approval.choice !== 'accept' || snapshot !== JSON.stringify(runtime.config()) ||
@@ -385,6 +500,9 @@
         return;
       }
       transcript.push({role:'assistant', text: approval.text + '\n已确认'});
+      if(!await progress() || snapshot!==JSON.stringify(runtime.config()) || workspaceId!==FashAccountStore.current().id){
+        lock(false);renderChat();$('notice').textContent='研究已停止或配置变化，未扣点。';return;
+      }
       issue = checkBudget();
     }
     const run = issue ? {...plan, status: issue, cost: 0, points: 0, tools: []} : runtime.execute(...args);
@@ -427,12 +545,14 @@
       inConversation = true;
       resetDraft();
       renderChat();
+      const batch=replies.findLast(m=>m.summary);
+      if(batch && (display==='board'||(display==='auto'&&/研究|对比|分析|市场|深度|tiktok|amazon|亚马逊/i.test(question))))study(batch);
     } catch {
       renderChat();
       $('notice').textContent = '对话保存失败，输入已保留，请重试。';
     } finally {
       lock(false);
-      $('question').focus();
+      if(board.hidden || innerWidth>1100)$('question').focus();
     }
   };
 
@@ -456,7 +576,7 @@
     $('conversation').hidden = visible;
     $('chatComposer').hidden = visible;
     $('openLibrary').setAttribute('aria-pressed', String(visible));
-    if (visible) $('goBack').focus();
+    if (visible) {closeBoard();$('goBack').focus();}
   }
 
   function closeGallery() {
@@ -678,6 +798,7 @@
   $('productSearch').oninput = renderProducts;
   $('newChat').onclick = () => {
     chat = null;
+    $('studyMode').value='auto';
     skillId = 'auto';
     inConversation = false;
     resetDraft();
@@ -700,7 +821,8 @@
         label.append(element('small', new Date(item.updatedAt).toLocaleString('zh-CN')));
         option.append(label);
         option.onclick = () => {
-          chat = item;
+          closeBoard();chat = item;
+          $('studyMode').value=item.messages.findLast(m=>m.role==='user')?.display||'auto';
           inConversation = true;
           skillId = skills.some((skill) => skill.id === item.skillId && isInstalled(skill)) ? item.skillId : 'auto';
           resetDraft();
