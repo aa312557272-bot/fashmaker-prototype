@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FashMaker · 选品助手</title>
-  <link rel="stylesheet" href="sourcing-assistant.css?v=study2">
+  <link rel="stylesheet" href="sourcing-assistant.css?v=chips1">
   <script defer src="prototype-catalog.js"></script>
   <script defer src="account-store.js?v=agent2"></script>
   <script defer src="skill-cover.js?v=1"></script>
 <script defer src="agent-runtime.js?v=agent13"></script>
-  <script defer src="sourcing-assistant.js?v=study2"></script>
+  <script defer src="sourcing-assistant.js?v=chips1"></script>
 <link rel="stylesheet" href="skill-cover.css?v=1">
 </head>
 <body>
@@ -52,12 +52,14 @@
     <div id="analysisActions" class="analysis-actions" role="group" aria-label="分析当前货源"></div>
     <div id="attachments" class="attachments"></div>
     <div id="mentions" hidden role="listbox" aria-label="调用 Skill"></div>
+    <div id="criteriaTags"></div>
     <textarea id="question" aria-controls="mentions" aria-label="选品需求" maxlength="2000" rows="2" placeholder="输入 @ 调用 Skill，或直接描述选品需求"></textarea>
     <div class="composer-actions">
       <div class="actions">
         <button type="button" id="upload">＋ 上传图片 / 文件</button>
         <input type="file" id="files" accept="image/jpeg,image/png,image/webp,.txt,.csv" multiple hidden>
         <button type="button" id="chooseProduct">从商品库选取</button>
+        <button type="button" id="criteriaBtn">＋ 选品条件</button>
         <button type="button" id="chooseSkill" aria-haspopup="dialog">选品助手 ▾</button>
       </div>
       <button class="primary" type="submit" id="send">发送 ↑</button>
@@ -83,5 +85,28 @@
   <div id="historyList" class="dialog-list"></div>
 </dialog>
 
+<dialog id="criteriaDialog" aria-labelledby="criteriaTitle">
+  <form id="criteriaForm">
+    <header><h2 id="criteriaTitle">选品条件</h2><button type="button" id="criteriaCancel">取消</button></header>
+    <label>经营平台<select name="platform"><option value="">根据需求识别</option><option>1688</option><option>TikTok Shop</option><option>Amazon</option></select></label>
+    <label>商品类目<input name="category" maxlength="100" placeholder="如通勤背包、保温杯"></label>
+    <fieldset id="marketFields">
+      <label>目标站点<select name="market"><option value="">未指定</option><option>美国站</option></select></label>
+      <div><label>最低售价（USD）<input name="low" type="number" min="0" step="0.01"></label>
+      <label>最高售价（USD）<input name="high" type="number" min="0" step="0.01"></label></div>
+      <label>最低月销量（件）<input name="sales" type="number" min="0"></label>
+      <small>本地仅有美国站报价示例。月销量未知，需另行核实。</small>
+    </fieldset>
+    <fieldset id="supplyFields">
+      <label>采购单价上限（元）<input name="price" type="number" min="0" step="0.01"></label>
+      <div><label>起订上限（件）<input name="moq" type="number" min="1"></label>
+      <label>最低库存（件）<input name="stock" type="number" min="0"></label></div>
+      <label>优先考虑<select name="sort"><option value="">不限</option><option>低价优先</option><option>销量优先</option><option>库存优先</option><option>起订优先</option></select></label>
+    </fieldset>
+    <small id="criteriaHint">选择平台后可设置售价、销量或采购限制。</small>
+    <label>经营偏好<input name="notes" maxlength="150" placeholder="如轻小件、适合短视频展示（待核实）"></label>
+    <footer><button type="button" id="criteriaClear">清空</button><button class="applyCriteria">应用条件</button></footer>
+  </form>
+</dialog>
 </body>
 </html>

@@ -43,7 +43,7 @@
 
   function lock(value) {
     busy = value;
-    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','savedItems']) {
+    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','criteriaBtn','savedItems']) {
       $(id).disabled = value;
     }
     renderDraft();
@@ -392,7 +392,56 @@
     $('conversation').scrollTop = inConversation ? $('conversation').scrollHeight : 0;
   }
 
+  const cf=$('criteriaForm'), fields=cf.elements, cd=$('criteriaDialog');
+  let conditions={};
+  function showFields(){
+    const platform=fields.platform.value;
+    for(const [id,visible] of [['marketFields',!!platform&&platform!=='1688'],['supplyFields',platform==='1688']]){
+      $(id).disabled=$(id).hidden=!visible;
+    }
+    $('criteriaHint').hidden=!!platform;
+    fields.high.setCustomValidity('');
+  }
+  fields.platform.onchange=showFields;
+  cf.oninput=()=>fields.high.setCustomValidity('');
+  function tags(){
+    const c=conditions, labels={platform:c.platform,category:c.category,market:c.market,
+      low:c.low&&'售价 ≥ '+c.low+' USD',high:c.high&&'售价 ≤ '+c.high+' USD',
+      sales:c.sales&&'月销量 ≥ '+c.sales+' 件',price:c.price&&'单价 '+c.price+' 元以内',
+      moq:c.moq&&'起订 '+c.moq+' 件以内',stock:c.stock&&'库存至少 '+c.stock+' 件',sort:c.sort,notes:c.notes&&'偏好 '+c.notes};
+    return Object.entries(labels).filter(([,v])=>v);
+  }
+  function editConditions(key){
+    if(busy)return;
+    cf.reset();
+    for(const [k,v] of Object.entries(conditions))fields[k].value=v;
+    showFields();cd.showModal();fields[key].focus();
+  }
+  function drawTags(){
+    $('criteriaTags').replaceChildren(...tags().map(([key,label])=>{
+      const node=element('span'), remove=action('×',()=>{
+        if(busy)return;
+        delete conditions[key];
+        if(key==='platform')for(const k of ['market','low','high','sales','price','moq','stock','sort'])delete conditions[k];
+        drawTags();
+      });
+      remove.setAttribute('aria-label','移除'+label);
+      node.append(action(label,()=>editConditions(key)),remove);return node;
+    }));
+  }
+  $('criteriaBtn').onclick=()=>editConditions('platform');
+  $('criteriaCancel').onclick=()=>cd.close();
+  $('criteriaClear').onclick=()=>{cf.reset();showFields()};
+  cf.onsubmit=e=>{
+    e.preventDefault();
+    const values=Object.fromEntries([...new FormData(cf)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v));
+    if(values.low&&values.high&&+values.low>+values.high){
+      fields.high.setCustomValidity('最高售价不能低于最低售价');fields.high.reportValidity();return;
+    }
+    conditions=values;drawTags();cd.close();input.focus();
+  };
   function resetDraft() {
+    conditions={};drawTags();
     images = [];
     product = null;
     $('question').value = '';
@@ -434,7 +483,7 @@
       function finish(choice) {
         document.removeEventListener('keydown', escape);
         pending = null;
-        input.value = user.text;
+        input.value = user.original;
         actions.remove();
         resolve({choice, text: [intent, ...steps, rates, total].join('\n')});
       }
@@ -458,12 +507,23 @@
       input.value = question;
       renderChat();
     }
+    const original=question;
+    if(tags().length){
+      const platform=conditions.platform;
+      if(platform && [['1688',/1688/],['Amazon',/amazon|亚马逊/i],['TikTok Shop',/tiktok|抖音/i]].some(([p,re])=>p!==platform&&re.test(question))){
+        $('notice').textContent='文字与已选平台不一致，请修改条件或文字后再发送。';return;
+      }
+      if((conditions.low||conditions.high)&&!conditions.market){
+        $('notice').textContent='请先在选品条件中选择美国站以核对美元报价。';return;
+      }
+      question=[question,tags().map(([,v])=>v).join(' · ')].filter(Boolean).join('\n');
+    }
     if (!question && !images.length && !product) {
       $('notice').textContent = '请输入选品需求或添加附件。';
       return;
     }
     lock(true);
-    const user = { role: 'user', text: question, images, product };
+    const user = { role: 'user', text: question, original, conditions:{...conditions}, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
     const skill = runtime.config().skills.find(item => item.id === skillId);
     if (!skill || !isInstalled(skill) || skill.version !== skills.find(item => item.id === skillId)?.version) {
@@ -505,6 +565,19 @@
       issue = checkBudget();
     }
     const run = issue ? {...plan, status: issue, cost: 0, points: 0, tools: []} : runtime.execute(...args);
+    for(const reply of run.replies||[]){
+      if(reply.publicSource && (conditions.low||conditions.high)){
+        const before=reply.offers.length;
+        reply.offers=reply.offers.filter(o=>{
+          if(!o.priceLabel?.startsWith('US$'))return false;
+          const price=Number(o.priceLabel.slice(3));
+          return price>=Number(conditions.low||0)&&price<=Number(conditions.high||Infinity);
+        });
+        if(before!==reply.offers.length)reply.text='按美元售价筛选，保留 '+reply.offers.length+' 件可核实报价的样本。';
+      }
+      if(reply.summary && conditions.sales)reply.text+=' 月销量未知，候选仅供核实，未确认达到销量门槛。';
+      if(reply.summary && conditions.notes)reply.text+=' 经营偏好待核实。';
+    }
     const entry = runtime.entry(skill, run, false);
     const replies = run.replies;
     if (issue) {
