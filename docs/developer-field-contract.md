@@ -608,6 +608,8 @@ conditions.platform 与 conditions.intent 分别保存平台、业务场景，�
 
 ## 总后台 Agent 管理
 
+[Agent 配置](admin-agent-flow.md#agent-配置)存放在 selectionPolicy。版本从 1 开始，保存递增。role、intent、context、clarify、dispatch、review、output 均必填，各最多 2000 字符。reuse 默认开，requirePlatform 默认关，display 默认 auto，可选 always、manual。scenes 下五个业务场景可单独覆盖三项，未设置继承通用；instruction 可空，最多 1500 字符。优先当前显式场景，否则按本轮文字识别。routes 默认空，每组关键词输入最多 300 字符，逗号或顿号分隔，不区分英文大小写，不可重复。无显式任务时首个匹配优先，不能绕过授权。独立研究不传入上批候选。文字仅预览，场景开关及关键词规则按本机配置模拟执行。
+
 新增与编辑 Skill 均可多选上传参考附件，默认空，共最多 10 个，拒绝同名、空文件及不支持的扩展名。图片 JPG/JPEG、PNG、WebP、GIF ≤10 MiB，视频 MP4、MOV、WebM ≤100 MiB，文件 PDF、DOC(X)、XLS(X)、PPT(X)、TXT、CSV、MD、JSON ≤20 MiB。附件元数据保存在 skills[].attachments，二进制按独立 UUID 存入本机 IndexedDB，与封面分开。
 
 [ZIP 导入](admin-agent-flow.md#导入-skill-压缩包)每次一个 ZIP，最大 10 MiB，1–50 个定义文件、1–50 条记录，定义解压累计不超过 2 MiB。必填名称、说明、正文。名称最多 24 字符，说明超过 90 字符提示并截取，重名、缺项、超长名称跳过。可选记录默认勾选，统一分类默认未分类。新 UUID，版本 1，停用、不预装、无自定义封面，忽略包内授权及发布字段。

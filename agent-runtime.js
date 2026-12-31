@@ -509,6 +509,7 @@ window.AgentRuntime = (() => {
     data.boxRates ??= {};
     data.boxRates[publicBox] ??= 2;
     for (const platform of toolboxes(data.tools).keys()) data.boxRates[platform] ??= 2;
+    data.selectionPolicy={...structuredClone(policyDefaults),...data.selectionPolicy};
     return data;
   }
   function save(data) {
@@ -548,5 +549,62 @@ window.AgentRuntime = (() => {
   }
   const plan = route.bind(null,true);
   const execute = route.bind(null,false);
-  return {analyzeResults, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  const policyDefaults={
+    version:1,
+    role:'你是跨境电商选品助手。根据市场、报价和采购约束，帮助商家筛选商品、识别风险，给出有证据的下一步建议。',
+    intent:'先识别用户的目标、平台和研究对象。当前明确要求优先，条件冲突先确认。',
+    clarify:'只追问会改变研究结论或查询范围的缺项，不重复询问已经提供的条件。',
+    context:'优先复用本会话最近一批有效数据，区分采购和销售平台。证据缺失时明确标注。',
+    dispatch:'在可用能力中按需求选择，先检索再分析。多项分析共享同一批数据，避免重复查询。',
+    review:'核对来源、时间、币种和样本范围。区分缺失和零值，不根据评价数推算销量。',
+    output:'先给可执行的结论，再列出依据、风险及需核实的事项。没有足够证据时不强行推荐。',
+    reuse:true, requirePlatform:false, display:'auto', routes:[],scenes:{}
+  };
+  const sceneFlows={
+    '发现商品':'确认平台与品类 → 检索候选 → 核对筛选条件 → 推荐待验证商品',
+    '评估单品':'定位一件商品 → 核对已有证据 → 补充缺失数据 → 提示风险',
+    '竞品对比':'确认对比对象 → 检查可比样本 → 按同一口径比较 → 提示差异',
+    '市场机会':'界定类目 → 汇总样本 → 识别证据缺口 → 输出市场观察',
+    '寻找货源':'核对采购要求 → 查询报价 → 按需补查库存与起订量 → 估算首批货款'
+  };
+  function resolvePolicy(question,intent){
+    const base=config().selectionPolicy;
+    const scene=intent || (/竞品|对比|比较|哪款更/.test(question)?'竞品对比':/评估|单品|商品分析|分析.{0,4}第/.test(question)?'评估单品':/市场|统计|均价|数据分析/.test(question)?'市场机会':/1688|采购|找货|库存|起订/.test(question)?'寻找货源':/发现|选品|找|搜索/.test(question)?'发现商品':'');
+    return {...base,...base.scenes[scene],scene};
+  }
+
+  function clarification(question,previous,conditions={},images=[],product=null){
+    if(!resolvePolicy(question,conditions.intent).requirePlatform || previous || conditions.platform || images.length || product ||
+      /1688|amazon|亚马逊|tiktok|抖音|https?:|联网|公开搜索|怎么选|如何选/i.test(question))return '';
+    return conditions.intent || conditions.category || /找|评估|选品|对比|比较|研究|搜|分析|库存|采购|竞品|背包|保温杯|针织/.test(question)
+      ? '请先选择经营平台，或在需求中写明 1688、TikTok Shop 或 Amazon。' : '';
+  }
+  function selectCapabilities(question,previous,conditions={},images=[]){
+    const data=config(), settings=data.selectionPolicy;
+    const available=data.skills.filter(s=>s.enabled && assignment(s,FashAccountStore.SELF));
+    const byId=id=>available.find(s=>s.id===id);
+    const custom=available.find(s=>s.engine==='auto' && s.id!=='auto' && question.includes(s.name));
+
+    if(images.some(i=>i.content!=null)||/如何选|怎么选|^你好/.test(question))return [byId('auto')];
+    if(!conditions.intent){
+      const hit=settings.routes.find(r=>r.words.some(word=>question.toLowerCase().includes(word.toLowerCase())));
+      if(hit)return [byId(hit.id)];
+      if(custom)return [custom];
+    }
+    const rules=[
+      ['competitor',/竞品|比较|对比|竞争情况|哪款更/],
+      ['product',/评估单品|商品分析|单品|分析.{0,5}第|评估.{0,4}款/],
+      ['data',/市场机会|统计|数据分析|均价|平均价|分析.*数据/],
+      ['quote',/低价筛选|最便宜|价格排序/],['volume',/销量排行|销量排序/],
+      ['cost',/首批货款|首单金额/],['sample',/拿样|打样/],
+      ['trial',/小单试采|试单/],['shortage',/补货缺口/],
+      ['supplier',/供应商对照/],['supply',/库存核查|核查库存|查库存/]
+    ];
+    if(conditions.intent==='发现商品' && !/竞品|对比|比较|分析|统计|库存核查|查库存/.test(question))return [byId(/amazon|亚马逊|tiktok/i.test(question)?'auto':'sourcing')];
+    const ids=rules.filter(([,re])=>re.test(question)).map(([id])=>id);
+    if(ids.length)return ids.map(byId);
+    const sourcing=/发现商品|找|搜索|采购|1688/.test(question)&&!/amazon|亚马逊|tiktok|联网|公开/i.test(question)&&!previous?.publicSource;
+    return [byId(sourcing?'sourcing':'auto')];
+  }
+  return {sceneFlows,resolvePolicy,selectCapabilities, clarification, defaultPolicy:()=>structuredClone(policyDefaults), analyzeResults, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();

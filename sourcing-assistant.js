@@ -3,27 +3,6 @@
   const runtime = window.AgentRuntime;
   const input = $('question');
   const allowed = skill => skill.enabled && runtime.installed(skill,FashAccountStore.SELF);
-  function selectCapabilities(question,previous){
-    const available=runtime.config().skills.filter(allowed);
-    const byId=id=>available.find(s=>s.id===id);
-    const custom=available.find(s=>s.engine==='auto' && s.id!=='auto' && question.includes(s.name));
-    if(custom&&!conditions.intent)return [custom];
-    if(images.some(i=>i.content!=null)||/如何选|怎么选|^你好/.test(question))return [byId('auto')];
-    const rules=[
-      ['competitor',/竞品|比较|对比|竞争情况|哪款更/],
-      ['product',/评估单品|商品分析|单品|分析.{0,5}第|评估.{0,4}款/],
-      ['data',/市场机会|统计|数据分析|均价|平均价|分析.*数据/],
-      ['quote',/低价筛选|最便宜|价格排序/],['volume',/销量排行|销量排序/],
-      ['cost',/首批货款|首单金额/],['sample',/拿样|打样/],
-      ['trial',/小单试采|试单/],['shortage',/补货缺口/],
-      ['supplier',/供应商对照/],['supply',/库存核查|核查库存|查库存/]
-    ];
-    if(conditions.intent==='发现商品' && !/竞品|对比|比较|分析|统计|库存核查|查库存/.test(question))return [byId(/amazon|亚马逊|tiktok/i.test(question)?'auto':'sourcing')];
-    const ids=rules.filter(([,re])=>re.test(question)).map(([id])=>id);
-    if(ids.length)return ids.map(byId);
-    const sourcing=/发现商品|找|搜索|采购|1688/.test(question)&&!/amazon|亚马逊|tiktok|联网|公开/i.test(question)&&!previous?.publicSource;
-    return [byId(sourcing?'sourcing':'auto')];
-  }
   let inConversation = false;
   let chat = null;
   let images = [];
@@ -577,11 +556,14 @@
     }
     lock(true);
     const user = { role: 'user', text: question, original, conditions:{...conditions}, images, product };
-    const previous = chat?.messages.findLast((message) => message.summary);
+    const policy=runtime.resolvePolicy(question,conditions.intent);
+    const previous = policy.reuse ? chat?.messages.findLast((message) => message.summary) : undefined;
     const workspaceId = FashAccountStore.current().id;
     const last = chat?.messages.at(-1);
     const request = last?.clarification ? question + ' ' + last.clarification : question;
-    const chain=selectCapabilities(request,previous);
+    const clarification=runtime.clarification(request,previous,conditions,images,product);
+    if(clarification){lock(false);$('notice').textContent=clarification;return}
+    const chain=runtime.selectCapabilities(request,previous,conditions,images);
     if(chain.some(s=>!s)){
       lock(false);$('notice').textContent='当前未开放这项分析，请调整需求或联系管理员。';return;
     }
@@ -699,7 +681,8 @@
       const analysis = replies.some(m => m.analysisMode && m.analysisSource);
       const result = batch || (analysis && previous);
       const research = Boolean(user.conditions.intent && user.conditions.intent!=='寻找货源') || analysis || /研究|对比|比较|分析|市场|深度|选品|竞品|趋势|评估|哪款更/.test(question);
-      if (research && result?.offers?.length) study(result);
+      if (result?.offers?.length && (policy.display==='always'||(policy.display==='auto'&&research))) study(result);
+      else if(policy.display==='manual'||batch) closeBoard();
     } catch {
       renderChat();
       $('notice').textContent = '对话保存失败，输入已保留，请重试。';
