@@ -43,7 +43,7 @@
 
   function lock(value) {
     busy = value;
-    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','studyMode','savedItems']) {
+    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','savedItems']) {
       $(id).disabled = value;
     }
     renderDraft();
@@ -463,8 +463,7 @@
       return;
     }
     lock(true);
-    const display=$('studyMode').value;
-    const user = { display, role: 'user', text: question, images, product };
+    const user = { role: 'user', text: question, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
     const skill = runtime.config().skills.find(item => item.id === skillId);
     if (!skill || !isInstalled(skill) || skill.version !== skills.find(item => item.id === skillId)?.version) {
@@ -546,7 +545,10 @@
       resetDraft();
       renderChat();
       const batch=replies.findLast(m=>m.summary);
-      if(batch && (display==='board'||(display==='auto'&&/研究|对比|分析|市场|深度|tiktok|amazon|亚马逊/i.test(question))))study(batch);
+      const analysis = replies.some(m => m.analysisMode && m.analysisSource);
+      const result = batch || (analysis && previous);
+      const research = analysis || /研究|对比|比较|分析|市场|深度|选品|竞品|趋势|评估|哪款更/.test(question);
+      if (research && result?.offers?.length) study(result);
     } catch {
       renderChat();
       $('notice').textContent = '对话保存失败，输入已保留，请重试。';
@@ -798,7 +800,6 @@
   $('productSearch').oninput = renderProducts;
   $('newChat').onclick = () => {
     chat = null;
-    $('studyMode').value='auto';
     skillId = 'auto';
     inConversation = false;
     resetDraft();
@@ -822,7 +823,6 @@
         option.append(label);
         option.onclick = () => {
           closeBoard();chat = item;
-          $('studyMode').value=item.messages.findLast(m=>m.role==='user')?.display||'auto';
           inConversation = true;
           skillId = skills.some((skill) => skill.id === item.skillId && isInstalled(skill)) ? item.skillId : 'auto';
           resetDraft();

@@ -169,7 +169,6 @@ body.studying{grid-template-columns:184px minmax(0,43fr) minmax(0,57fr)}
 .workspace-nav nav{flex-wrap:nowrap;overflow-x:auto}
 .workspace-nav nav button{white-space:nowrap}
 }
-#studyMode{background:var(--panel);color:var(--muted);border:1px solid var(--edge);border-radius:9px;padding:8px;font:inherit;max-width:100%}
 .composer-actions .actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .message progress{display:block;width:100%;accent-color:var(--accent);margin:12px 0}
 @media(max-width:680px){.workspace-brand{display:none}.workspace-nav nav{width:100%}.composer-actions .actions{font-size:12px}}
