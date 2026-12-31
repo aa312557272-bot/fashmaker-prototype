@@ -321,6 +321,12 @@ window.AgentRuntime = (() => {
       return { replies: [{role:'assistant', text:'我可以帮你找货、比较价格和核查库存。你想找什么商品？可以试试「40 元以内的通勤背包」。'}],
         tools: [], charges: [], estimate: 0, cost: 0, points: 0, status: '待补充', reason: '使用说明' };
     }
+    if(previous?.publicSource && !['auto','sourcing'].includes(skill.engine) && !product && !images.length &&
+      !/刷新|重新|1688|补查|原页|联网|amazon|亚马逊|tiktok|https?:/i.test(question) &&
+      !catalog.some(c=>c.aliases.test(question)&&c.key!==previous.topic)){
+      return {tools:[],charges:[],estimate:0,points:0,cost:0,status:'成功',reason:'复用公开样本',
+        replies:[analyzeResults(question,previous,skill.mode)]};
+    }
     const common = publicRequest(data, skill, question, previous, images, product, planning);
     if (common) return common;
     if (previous?.publicSource) previous = null;
@@ -372,7 +378,7 @@ window.AgentRuntime = (() => {
     const error = searched && !requested.length ? '请先关联平台工具箱'
       : searched && tools.length !== requested.length ? '当前工具箱不支持该检索'
       : blocked ? blocked.name + '已停用'
-      : needsDetails ? '当前条件需要商品详情，请在 Skill 中引用平台工具箱' : '';
+      : needsDetails ? '当前无法获取商品详情，请联系管理员' : '';
     const charges = error ? [] : [...boxes].flatMap(([platform, items]) => {
       const count = tools.filter(t => items.includes(t)).length;
       return count ? [{platform, count, rate: boxRates[platform]}] : [];
@@ -434,13 +440,13 @@ window.AgentRuntime = (() => {
     global: `# FashMaker 全局规则
 
 ## 1. 角色与任务
-按系统传入的当前 Agent 和本轮 Skill 确定职责、业务步骤及输出格式。全局规则适用于所有任务。仅使用当前 Skill 的指令，不叠加其他 Skill 的角色。用户未指定时使用当前 Agent 的默认 Skill。
+按系统传入的当前 Agent 和本轮 Skill 确定职责、业务步骤及输出格式。全局规则适用于所有任务。仅使用当前 Skill 的指令，不叠加其他 Skill 的角色。按本轮场景和上下文自动选择已授权能力，分步调用。
 
 ## 2. 理解需求与上下文
 识别用户目标、约束、参考资料和期望结果。明确时直接执行，关键条件不足时只追问最影响结果的问题。追问可沿用相关上下文，以最新明确要求为准。切换任务时不沿用无关条件。
 
 ## 3. 能力匹配
-执行前核对任务范围、数据来源、已启用的能力和用户权限。区分参考来源与实际任务目标。不匹配时暂停无关调用，说明限制，推荐系统中确实可用的 Skill。切换前获得确认，保留相关输入和附件。没有匹配能力时说明可完成的部分。
+执行前核对任务范围、数据来源、已启用的能力和用户权限。区分参考来源与实际任务目标。不匹配时暂停无关调用，说明限制，仅使用可用能力，新增费用前获得确认，保留相关输入和附件。没有匹配能力时说明可完成的部分。
 
 ## 4. 数据获取与公开检索
 优先复用仍适用的已核实数据。需要最新信息时，优先调用已授权的对应接口。没有匹配接口或缺少公开字段时，若系统已授权联网，优先核对原始发布方和官方资料。公开搜索返回的正文或片段足以核实所需字段时直接使用。仅有摘要、证据不足或需要核对原页时，才读取允许访问的公开网页。已有链接可直接读取。追加费用须先确认。
@@ -542,5 +548,5 @@ window.AgentRuntime = (() => {
   }
   const plan = route.bind(null,true);
   const execute = route.bind(null,false);
-  return {models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  return {analyzeResults, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
 })();

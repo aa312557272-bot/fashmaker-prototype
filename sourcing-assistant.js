@@ -1,8 +1,29 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const runtime = window.AgentRuntime;
-  let skills = runtime.config().skills;
-  let skillId = 'auto';
+  const input = $('question');
+  const allowed = skill => skill.enabled && runtime.installed(skill,FashAccountStore.SELF);
+  function selectCapabilities(question,previous){
+    const available=runtime.config().skills.filter(allowed);
+    const byId=id=>available.find(s=>s.id===id);
+    const custom=available.find(s=>s.engine==='auto' && s.id!=='auto' && question.includes(s.name));
+    if(custom&&!conditions.intent)return [custom];
+    if(images.some(i=>i.content!=null)||/如何选|怎么选|^你好/.test(question))return [byId('auto')];
+    const rules=[
+      ['competitor',/竞品|比较|对比|竞争情况|哪款更/],
+      ['product',/评估单品|商品分析|单品|分析.{0,5}第|评估.{0,4}款/],
+      ['data',/市场机会|统计|数据分析|均价|平均价|分析.*数据/],
+      ['quote',/低价筛选|最便宜|价格排序/],['volume',/销量排行|销量排序/],
+      ['cost',/首批货款|首单金额/],['sample',/拿样|打样/],
+      ['trial',/小单试采|试单/],['shortage',/补货缺口/],
+      ['supplier',/供应商对照/],['supply',/库存核查|核查库存|查库存/]
+    ];
+    if(conditions.intent==='发现商品' && !/竞品|对比|比较|分析|统计|库存核查|查库存/.test(question))return [byId(/amazon|亚马逊|tiktok/i.test(question)?'auto':'sourcing')];
+    const ids=rules.filter(([,re])=>re.test(question)).map(([id])=>id);
+    if(ids.length)return ids.map(byId);
+    const sourcing=/发现商品|找|搜索|采购|1688/.test(question)&&!/amazon|亚马逊|tiktok|联网|公开/i.test(question)&&!previous?.publicSource;
+    return [byId(sourcing?'sourcing':'auto')];
+  }
   let inConversation = false;
   let chat = null;
   let images = [];
@@ -43,7 +64,7 @@
 
   function lock(value) {
     busy = value;
-    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'chooseSkill', 'openLibrary','criteriaBtn','savedItems']) {
+    for (const id of ['send', 'upload', 'chooseProduct', 'newChat', 'historyBtn', 'question', 'criteriaBtn','savedItems']) {
       $(id).disabled = value;
     }
     renderDraft();
@@ -187,11 +208,45 @@
   const action=(label,fn,style)=>{
     const b=element('button',label,style);b.type='button';b.onclick=fn;return b;
   };
-  const modes=[['找货源','找 60 元以内的通勤背包，查看库存和起订量'],['对比商品','对比保温杯的单价、库存和起订量'],['TikTok 选品','研究 TikTok 美国站通勤背包的价格和评价'],['Amazon 市场','分析亚马逊美国站保温杯的价格和评价']];
-  for(const [label,q] of modes)$('scenes').append(action(label,()=>{
-    if(!input.value.trim())input.value=q;
-    input.focus();input.select();
-  }));
+  const platforms=[
+    ['TikTok Shop','短视频带货与商品报价','♪'],['Amazon','搜索需求与市场竞争','a'],['1688','采购报价与库存','1688']
+  ];
+  const scenes=[
+    ['发现商品','按类目筛选候选','M10 4a6 6 0 1 0 .1 0M15 15l6 6'],
+    ['评估单品','核查一款商品的风险','M12 2 22 12 12 22 2 12Z M8 12l3 3 5-6'],
+    ['竞品对比','比较多款商品','M3 7h18l-4-4M21 17H3l4 4'],
+    ['市场机会','研究报价与竞争','M4 20V9m8 11V4m8 16v-8'],
+    ['关键词研究','Amazon · 暂未开放','M10 3 6 21m12-18-4 18M4 9h17M3 15h17'],
+    ['寻找货源','核查起订与库存 · 1688','M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10']
+  ];
+  const requiredPlatform={'关键词研究':'Amazon','寻找货源':'1688'};
+  function chooseScene(key,value){
+    if(busy)return;
+    const next={...conditions};
+    if(next[key]===value)delete next[key];else next[key]=value;
+    const required=requiredPlatform[next.intent];
+    if(required && next.platform && required!==next.platform){
+      $('notice').textContent=next.intent+'仅支持 '+required+'，请先移除冲突标签。';return;
+    }
+    if(required&&key==='intent')next.platform=required;
+    if(next.platform!==conditions.platform){
+      const keys=['market','low','high','sales','price','moq','stock','sort'];
+      if(keys.some(k=>next[k])&&!confirm('切换平台将清除站点、价格和平台专用条件，继续吗？'))return;
+      for(const k of keys)delete next[k];
+    }
+    conditions=next;$('notice').textContent='';drawTags();input.focus({preventScroll:true});
+  }
+  for(const [key,items,id] of [['platform',platforms,'platforms'],['intent',scenes,'intents']]){
+    for(const [label,hint,icon] of items){
+      const button=action(label,()=>chooseScene(key,label));
+      button.dataset.key=key;button.dataset.value=label;button.setAttribute('aria-pressed','false');
+      button.innerHTML=key==='platform'?'<i>'+icon+'</i>':'<svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="'+icon+'"/></svg>';
+      const body=element('span');body.append(element('b',label),element('small',hint));button.append(body);
+      if(label==='关键词研究')button.disabled=true;
+      $(id).append(button);
+      if(key==='intent'&& !button.disabled)$('criteriaForm').elements.intent.add(new Option(label,label));
+    }
+  }
   function closeBoard(){
     board.hidden=true;document.body.classList.remove('studying');
   }
@@ -241,7 +296,7 @@
     card.append(calc,star,handoff);
     if(item.topic)card.append(action('找 1688 同类货源',()=>{
       if(busy)return;
-      if(!input.value.trim()){skillId='auto';renderChat();input.value='在1688找'+item.topic+'，核查库存和起订量'}
+      if(!input.value.trim()){renderChat();input.value='在1688找'+item.topic+'，核查库存和起订量'}
       closeBoard();input.focus();
     }));
     return card;
@@ -278,17 +333,23 @@
       board.append(candidate({offer:snapshot,source,topic:msg.publicSource?msg.topic:null,summary:msg.summary,task:chat.id,key:JSON.stringify([source,offer.name,offer.supplier])}));
     }
   }
-  async function progress(){
+  async function progress(skill,quick){
     const box=element('article',null,'message assistant');
     box.setAttribute('aria-live','polite');
     let stop=false;
     const cancel=action('停止研究',()=>{stop=true;cancel.disabled=true});
     $('messages').append(box);
+    const info=element('small','正在调用 Skill · '+skill.name,'message-label');
+    if(quick){
+      box.append(element('strong','正在处理需求'),info);
+      $('conversation').scrollTop=$('conversation').scrollHeight;
+      await new Promise(done=>setTimeout(done,850));box.remove();return true;
+    }
     const stages=['复核权限与预算','准备本地示例数据','准备对比与分析'];
     const bar=element('progress');bar.max=stages.length;
     for(const step of stages){
       bar.value=stages.indexOf(step)+1;
-      box.replaceChildren(element('strong','模拟研究 '+bar.value+'/3 · '+step),bar,cancel);
+      box.replaceChildren(element('strong','模拟研究 '+bar.value+'/3 · '+step),info,bar,cancel);
       $('conversation').scrollTop=$('conversation').scrollHeight;
       await new Promise(done=>setTimeout(done,430));
       if(stop)break;
@@ -297,26 +358,13 @@
   }
   function renderChat() {
     if(!inConversation)closeBoard();
-    closeGallery();
-    const skill = skills.find((item) => item.id === skillId);
     $('pointQuote').textContent = `${runtime.binding(runtime.config()).name} · 工具箱按次计点，扣点前确认 · ${FashAccountStore.current().name}余额 ${FashAccountStore.balance()} 点`;
     $('welcome').hidden = inConversation;
-    hideMentions();
-    $('chooseSkill').textContent = `${skill.name} ▾`;
     const destination = $(inConversation ? 'chatComposer' : 'homeComposer');
     if ($('composer').parentElement !== destination) destination.append($('composer'));
     const intro = $('chatIntro');
     intro.hidden = !inConversation || Boolean(chat) || Boolean(pending);
-    if (!intro.hidden) {
-      const example = element('button', skill.example);
-      example.type = 'button';
-      example.onclick = () => {
-        if (busy) return;
-        if (!$('question').value.trim()) $('question').value = skill.example;
-        $('question').focus();
-      };
-      intro.replaceChildren(element('h2', skill.name), element('p', skill.detail), example);
-    }
+    if(!intro.hidden)intro.replaceChildren(element('h2','继续描述你的选品需求'));
     $('messages').replaceChildren(...(chat?.messages || []).map((message) => {
       const node = element('article', null, `message ${message.role}`);
       node.append(element('span', message.role === 'user' ? '你' : '选品助手 · 示例分析', 'message-label'));
@@ -341,7 +389,7 @@
         for (const image of message.images) attachments.append(attachment(image.name, image.src));
         node.append(attachments);
       }
-      if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.model ? message.billing.model+" · " : ""}${message.billing.name} · ${message.billing.points} 点`, 'message-label'));
+      if (message.billing) node.append(element('small', `${message.billing.supplement ? '追加' : '本轮'} · ${message.billing.model ? message.billing.model+" · " : ""}${message.billing.points} 点`, 'message-label'));
       return node;
     }));
     if (pending) {
@@ -366,14 +414,12 @@
       $('conversation').scrollTop = $('conversation').scrollHeight;
       return;
     }
-    $('analysisActions').replaceChildren(...(latest?.offers.length ? analysisActions.filter(([label]) => skills.some(item => item.mode === label && isInstalled(item))).map(([label, prompt]) => {
+    $('analysisActions').replaceChildren(...(latest?.offers.length ? analysisActions.filter(([label]) => runtime.config().skills.some(item=>item.mode===label && allowed(item))).map(([label, prompt]) => {
       const button = element('button', label);
       button.type = 'button';
       button.onclick = () => {
         if (busy) return;
         if ($('question').value.trim()) return $('question').focus();
-        skillId = skills.find((skill) => skill.mode === label && isInstalled(skill)).id;
-        renderChat();
         $('question').value = prompt;
         $('question').focus();
       };
@@ -405,7 +451,7 @@
   fields.platform.onchange=showFields;
   cf.oninput=()=>fields.high.setCustomValidity('');
   function tags(){
-    const c=conditions, labels={platform:c.platform,category:c.category,market:c.market,
+    const c=conditions, labels={platform:c.platform,intent:c.intent&&'任务 · '+c.intent,category:c.category,market:c.market,
       low:c.low&&'售价 ≥ '+c.low+' USD',high:c.high&&'售价 ≤ '+c.high+' USD',
       sales:c.sales&&'月销量 ≥ '+c.sales+' 件',price:c.price&&'单价 '+c.price+' 元以内',
       moq:c.moq&&'起订 '+c.moq+' 件以内',stock:c.stock&&'库存至少 '+c.stock+' 件',sort:c.sort,notes:c.notes&&'偏好 '+c.notes};
@@ -418,6 +464,8 @@
     showFields();cd.showModal();fields[key].focus();
   }
   function drawTags(){
+    for(const b of document.querySelectorAll('#scenes button'))b.setAttribute('aria-pressed',String(conditions[b.dataset.key]===b.dataset.value));
+    input.placeholder=conditions.intent?'补充「'+conditions.intent+'」的商品、类目或要求':'描述选品需求，或继续追问已有商品';
     $('criteriaTags').replaceChildren(...tags().map(([key,label])=>{
       const node=element('span'), remove=action('×',()=>{
         if(busy)return;
@@ -438,6 +486,9 @@
     if(values.low&&values.high&&+values.low>+values.high){
       fields.high.setCustomValidity('最高售价不能低于最低售价');fields.high.reportValidity();return;
     }
+    const required=requiredPlatform[values.intent];
+    if(required&&values.platform&&values.platform!==required){alert(values.intent+'仅支持 '+required);return}
+    if(required)values.platform=required;
     conditions=values;drawTags();cd.close();input.focus();
   };
   function resetDraft() {
@@ -456,7 +507,7 @@
     if (user.product) sent.append(element('small', user.product.name));
     for (const image of user.images) sent.append(attachment(image.name, image.src));
     const card = element('article', null, 'message assistant usage-plan');
-    const action = plan.tools[0].id === 'file_parse' ? '预览文件内容' : plan.tools[0].id.startsWith('web_') ? '核对公开信息' : extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : skill.name;
+    const action = plan.tools[0].id === 'file_parse' ? '预览文件内容' : plan.tools[0].id.startsWith('web_') ? '核对公开信息' : extra ? '补查这批商品的详情' : ['auto','sourcing'].includes(skill.engine) ? '筛选货源' : '研究候选商品';
     const intent = '我会针对「' + plan.intent + '」' + action + '。';
     const steps = plan.tools.map(t => t.name + ' · ' + t.fields);
     const rates = plan.charges.map(c => c.platform + ' 工具箱 · ' + c.count + ' 次 × ' + c.rate + ' 点').join('、');
@@ -499,15 +550,17 @@
     event.preventDefault();
     if (busy) return;
     let question = $('question').value.trim();
-    const mention = [...skills].sort((a,b) => b.name.length - a.name.length).find((skill) => isInstalled(skill) &&
-      ['@', '＠'].some((prefix) => question.startsWith(prefix + skill.name)));
-    if (mention) {
-      skillId = mention.id;
-      question = question.slice(mention.name.length + 1).trim();
-      input.value = question;
-      renderChat();
-    }
     const original=question;
+    if(conditions.intent){
+      const required=requiredPlatform[conditions.intent];
+      if(required&&!conditions.platform){$('notice').textContent='请为该任务选择 '+required;return}
+      if(!question&&!conditions.category&&!product&&!chat?.messages.some(m=>m.offers?.length)){
+        $('notice').textContent='请补充要研究的商品、类目或关键词，例如「通勤背包」。';input.focus();return;
+      }
+      if(conditions.intent==='关键词研究'){
+        $('notice').textContent='当前示例未接入 Amazon 搜索量数据，请切换到市场机会查看模拟报价。';return;
+      }
+    }
     if(tags().length){
       const platform=conditions.platform;
       if(platform && [['1688',/1688/],['Amazon',/amazon|亚马逊/i],['TikTok Shop',/tiktok|抖音/i]].some(([p,re])=>p!==platform&&re.test(question))){
@@ -525,16 +578,15 @@
     lock(true);
     const user = { role: 'user', text: question, original, conditions:{...conditions}, images, product };
     const previous = chat?.messages.findLast((message) => message.summary);
-    const skill = runtime.config().skills.find(item => item.id === skillId);
-    if (!skill || !isInstalled(skill) || skill.version !== skills.find(item => item.id === skillId)?.version) {
-      lock(false);
-      refreshSkills();
-      $('notice').textContent = 'Skill 配置已更新，请核对后再发送。';
-      return;
-    }
     const workspaceId = FashAccountStore.current().id;
     const last = chat?.messages.at(-1);
-    const request = last?.clarification && chat.skillId === skillId ? question + ' ' + last.clarification : question;
+    const request = last?.clarification ? question + ' ' + last.clarification : question;
+    const chain=selectCapabilities(request,previous);
+    if(chain.some(s=>!s)){
+      lock(false);$('notice').textContent='当前未开放这项分析，请调整需求或联系管理员。';return;
+    }
+    const [skill,...extraSkills]=chain;
+    const skillId=skill.id;
     const args = [skill, request, previous, product, images];
     const plan = runtime.plan(...args);
     const checkBudget = () => {
@@ -550,7 +602,7 @@
       const snapshot = JSON.stringify(runtime.config());
       const approval = await approve(plan, user, skill);
       if (approval.choice !== 'accept' || snapshot !== JSON.stringify(runtime.config()) ||
-          workspaceId !== FashAccountStore.current().id || skillId !== skill.id) {
+          workspaceId !== FashAccountStore.current().id) {
         lock(false);
         renderChat();
         $('notice').textContent = approval.choice === 'accept' ? '配置或账户已变化，请重新确认报价。'
@@ -559,10 +611,19 @@
         return;
       }
       transcript.push({role:'assistant', text: approval.text + '\n已确认'});
-      if(!await progress() || snapshot!==JSON.stringify(runtime.config()) || workspaceId!==FashAccountStore.current().id){
+      if(!await progress(skill) || snapshot!==JSON.stringify(runtime.config()) || workspaceId!==FashAccountStore.current().id){
         lock(false);renderChat();$('notice').textContent='研究已停止或配置变化，未扣点。';return;
       }
       issue = checkBudget();
+    }
+    if(!issue&&!plan.estimate){
+      if(innerWidth<=1100)closeBoard();
+      const snapshot=JSON.stringify(runtime.config());
+      if(!inConversation){inConversation=true;renderChat()}
+      await progress(skill,true);
+      if(snapshot!==JSON.stringify(runtime.config())||workspaceId!==FashAccountStore.current().id){
+        lock(false);renderChat();$('notice').textContent='配置或账户变化，请重新发送。';return;
+      }
     }
     const run = issue ? {...plan, status: issue, cost: 0, points: 0, tools: []} : runtime.execute(...args);
     for(const reply of run.replies||[]){
@@ -578,7 +639,24 @@
       if(reply.summary && conditions.sales)reply.text+=' 月销量未知，候选仅供核实，未确认达到销量门槛。';
       if(reply.summary && conditions.notes)reply.text+=' 经营偏好待核实。';
     }
+    const source=run.replies?.findLast(m=>m.summary)||previous;
+    if(!issue && user.conditions.intent && run.replies.some(m=>m.publicSource&&m.offers?.length) && ['competitor','product'].includes(skill.engine)){
+      run.replies.push(runtime.analyzeResults(question,run.replies.find(m=>m.publicSource),skill.mode));
+    }
+    const invoked=[skillId];
+    if(!issue&&source?.offers?.length){
+      for(const extra of extraSkills){
+        if(!allowed(extra)||workspaceId!==FashAccountStore.current().id)break;
+        await progress(extra,true);
+        const current=runtime.config().skills.find(s=>s.id===extra.id);
+        if(!current||!allowed(current)||current.version!==extra.version)continue;
+        run.replies.push(runtime.analyzeResults(question,source,extra.mode));
+        invoked.push(extra.id);
+      }
+    }
+    transcript[0].skillIds=invoked;
     const entry = runtime.entry(skill, run, false);
+    entry.skillIds=invoked;
     const replies = run.replies;
     if (issue) {
       entry.status = issue;
@@ -620,7 +698,7 @@
       const batch=replies.findLast(m=>m.summary);
       const analysis = replies.some(m => m.analysisMode && m.analysisSource);
       const result = batch || (analysis && previous);
-      const research = analysis || /研究|对比|比较|分析|市场|深度|选品|竞品|趋势|评估|哪款更/.test(question);
+      const research = Boolean(user.conditions.intent && user.conditions.intent!=='寻找货源') || analysis || /研究|对比|比较|分析|市场|深度|选品|竞品|趋势|评估|哪款更/.test(question);
       if (research && result?.offers?.length) study(result);
     } catch {
       renderChat();
@@ -633,166 +711,11 @@
 
   $('question').onkeydown = (event) => {
     if (event.isComposing || event.keyCode === 229) return;
-    if (!menu.hidden && ['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(event.key)) {
-      event.preventDefault();
-      if (event.key === 'Escape') hideMentions();
-      else if (event.key === 'Enter') menu.children[activeIndex].click();
-      else highlight(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
-      return;
-    }
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       $('composer').requestSubmit();
     }
   };
-
-  function showGallery(visible) {
-    $('gallery').hidden = !visible;
-    $('conversation').hidden = visible;
-    $('chatComposer').hidden = visible;
-    $('openLibrary').setAttribute('aria-pressed', String(visible));
-    if (visible) {closeBoard();$('goBack').focus();}
-  }
-
-  function closeGallery() {
-    if (location.hash === '#skills') history.replaceState(null, '', location.href.split('#')[0]);
-    showGallery(false);
-  }
-
-  $('openLibrary').onclick = () => { location.hash = 'skills'; };
-  window.addEventListener('hashchange', () => {
-    if (location.hash === '#skills') showGallery(true);
-    else renderChat();
-  });
-  $('goBack').onclick = () => {
-    closeGallery();
-    $('question').focus();
-  };
-
-  function galleryCard(skill) {
-    const button = skillCard(skill, true);
-    button.prepend(SkillCover.render(skill));
-    const installed = isInstalled(skill);
-    button.append(element('small', installed ? '已安装' : '安装', installed ? 'installed' : 'install'));
-    if (!installed) {
-      button.setAttribute('aria-label', '安装 ' + skill.name);
-      button.onclick = () => {
-        try {
-          runtime.assign([FashAccountStore.SELF], skill.id, true, '用户安装');
-          renderSkills();
-          $('installStatus').textContent = skill.name + ' 已安装，可点击卡片使用。';
-        } catch {
-          $('installStatus').textContent = '安装失败，请检查浏览器存储权限。';
-        }
-      };
-    }
-    return button;
-  }
-
-  function skillCard(skill, gallery = false) {
-    const button = element('button', null, 'skill-card');
-    button.type = 'button';
-    if (!gallery && skill.coverId) button.append(SkillCover.render(skill));
-    button.append(element('strong', skill.name), element('span', skill.detail));
-    button.onclick = () => {
-      if (busy) return;
-      skillId = skill.id;
-      inConversation = true;
-      if ($('skillDialog').open) $('skillDialog').close();
-      renderChat();
-      $('question').focus();
-    };
-    return button;
-  }
-
-  const isInstalled = skill => skill.enabled && runtime.installed(skill, FashAccountStore.SELF);
-  function refreshSkills() {
-    skills = runtime.config().skills;
-    if (!skills.some(skill => skill.id === skillId && isInstalled(skill))) skillId = 'auto';
-    renderSkills();
-    if (location.hash !== '#skills') renderChat();
-  }
-
-  function renderCategoryList(id, items, categories, makeCard) {
-    const tabs = $(id+'Tabs'), grid = $(id);
-    const visible = new Set(items.map(s => s.categoryId));
-    const choices = [{id:'', name:'全部'}, ...categories.filter(c => visible.has(c.id))];
-    function select(categoryId) {
-      tabs.dataset.active = categoryId;
-      for (const btn of tabs.children) btn.setAttribute('aria-pressed', String(btn.dataset.id === categoryId));
-      const matches = items.filter(s => !categoryId || s.categoryId === categoryId);
-      grid.replaceChildren(...matches.map(makeCard));
-      if (!matches.length) grid.append(element('p','暂无可用 Skill','message-label'));
-    }
-    tabs.replaceChildren(...choices.map(c => {
-      const btn = element('button',c.name);
-      btn.type = 'button';
-      btn.dataset.id = c.id;
-      btn.onclick = () => select(c.id);
-      return btn;
-    }));
-    select(choices.some(c => c.id === tabs.dataset.active) ? tabs.dataset.active : '');
-  }
-  function renderSkills() {
-    const available = skills.filter(isInstalled);
-    const {categories} = runtime.config();
-    renderCategoryList('galleryCards',skills.filter(skill => skill.enabled && skill.id !== 'auto'),categories,galleryCard);
-    renderCategoryList('homeSkills',available.filter(s => s.id !== 'auto'),categories,s => skillCard(s));
-    renderCategoryList('dialogSkills',available,categories,s => skillCard(s));
-    if (!$('mentions').hidden) updateMentions();
-  }
-
-  const input = $('question');
-  const menu = $('mentions');
-  let activeIndex = 0;
-  function hideMentions() {
-    menu.hidden = true;
-    input.removeAttribute('aria-activedescendant');
-  }
-
-  function highlight(index) {
-    activeIndex = (index + menu.children.length) % menu.children.length;
-    Array.from(menu.children).forEach((option, i) => option.setAttribute('aria-selected', String(i === activeIndex)));
-    const active = menu.children[activeIndex];
-    input.setAttribute('aria-activedescendant', active.id);
-    active.scrollIntoView({ block: 'nearest' });
-  }
-
-  function updateMentions() {
-    const end = input.selectionStart;
-    const match = input.value.slice(0, end).match(/[@＠]([^@＠\n]*)$/);
-    if (!match || document.activeElement !== input) return hideMentions();
-    const term = match[1].trim().toLowerCase();
-    const matches = skills.filter((skill) => isInstalled(skill) && skill.name.toLowerCase().includes(term));
-    if (!matches.length) return hideMentions();
-    menu.replaceChildren(...matches.map((skill) => {
-      const option = element('button', skill.name);
-      option.type = 'button';
-      option.id = 'mention-' + skill.id;
-      option.setAttribute('role', 'option');
-      option.onmousedown = (event) => event.preventDefault();
-      option.onclick = () => {
-        input.setRangeText('', end - match[0].length, end, 'end');
-        skillId = skill.id;
-        renderChat();
-        hideMentions();
-        input.focus();
-      };
-      return option;
-    }));
-    menu.hidden = false;
-    highlight(0);
-  }
-
-  input.oninput = input.onclick = updateMentions;
-  input.onblur = () => setTimeout(() => {
-    if (!menu.contains(document.activeElement)) hideMentions();
-  }, 100);
-  window.addEventListener('storage', (event) => {
-    if (!event.key || [runtime.key, FashAccountStore.KEY].includes(event.key)) refreshSkills();
-  });
-  renderSkills();
-  $('chooseSkill').onclick = () => $('skillDialog').showModal();
 
   function readImage(file) {
     return new Promise((resolve, reject) => {
@@ -873,7 +796,6 @@
   $('productSearch').oninput = renderProducts;
   $('newChat').onclick = () => {
     chat = null;
-    skillId = 'auto';
     inConversation = false;
     resetDraft();
     renderChat();
@@ -897,7 +819,6 @@
         option.onclick = () => {
           closeBoard();chat = item;
           inConversation = true;
-          skillId = skills.some((skill) => skill.id === item.skillId && isInstalled(skill)) ? item.skillId : 'auto';
           resetDraft();
           renderChat();
           dialog.close();
@@ -914,7 +835,6 @@
   document.querySelectorAll('[data-close]').forEach((button) => {
     button.onclick = () => button.closest('dialog').close();
   });
-  const startOnSkills = location.hash === '#skills';
-  if (startOnSkills) showGallery(true);
-  else renderChat();
+  if(location.hash==='#skills')history.replaceState(null,'',location.pathname+location.search);
+  renderChat();
 })();

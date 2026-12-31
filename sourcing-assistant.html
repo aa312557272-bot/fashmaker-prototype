@@ -4,20 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FashMaker · 选品助手</title>
-  <link rel="stylesheet" href="sourcing-assistant.css?v=chips1">
+  <link rel="stylesheet" href="sourcing-assistant.css?v=router1">
   <script defer src="prototype-catalog.js"></script>
   <script defer src="account-store.js?v=agent2"></script>
-  <script defer src="skill-cover.js?v=1"></script>
-<script defer src="agent-runtime.js?v=agent13"></script>
-  <script defer src="sourcing-assistant.js?v=chips1"></script>
-<link rel="stylesheet" href="skill-cover.css?v=1">
+<script defer src="agent-runtime.js?v=agent14"></script>
+  <script defer src="sourcing-assistant.js?v=router1"></script>
 </head>
 <body>
 <aside class="workspace-nav" aria-label="选品工作台">
   <a class="workspace-brand" href="index.html">FashMaker <small>返回创作工作台 ↗</small></a>
   <nav aria-label="选品导航">
     <button id="newChat" type="button">＋ 新任务</button>
-    <button id="openLibrary" type="button" aria-controls="gallery">选品 Skill</button>
     <button id="savedItems">选品收藏</button><button id="historyBtn" type="button" aria-haspopup="dialog">历史对话</button>
   </nav>
 </aside>
@@ -26,23 +23,15 @@
     <h1>选品助手</h1>
     <small class="source-label">平台货源与公开检索 · 示例数据</small>
   </header>
-  <section id="gallery" hidden aria-labelledby="galleryTitle">
-    <button id="goBack" type="button">← 返回</button>
-    <h2 id="galleryTitle">选品 Skill</h2>
-    <p id="installStatus" role="status"></p>
-    <div id="galleryCardsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
-    <div id="galleryCards"></div>
-  </section>
   <section id="conversation" class="conversation" aria-label="选品对话">
     <div id="welcome" class="welcome">
       <h2>今天想研究什么商品？</h2>
-      <p>从市场报价到采购货源，输入需求或试试下方示例。</p>
-      <div id="homeComposer"></div><div id="scenes"></div>
-      <section class="skill-library" aria-labelledby="homeSkillsTitle">
-        <h3 id="homeSkillsTitle">选品 Skill</h3>
-        <div id="homeSkillsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
-    <div id="homeSkills" class="skill-grid"></div>
+      <p>从市场报价到采购货源，直接描述需求，也可以先选平台和研究任务。</p>
+      <div id="homeComposer"></div><section id="scenes">
+        <h3>选择平台 <small>选填 · 也可直接输入</small></h3><div id="platforms"></div>
+        <h3>快捷研究任务 <small>选择后可继续补充条件</small></h3><div id="intents"></div>
       </section>
+
     </div>
     <div id="chatIntro" class="chat-intro" hidden></div>
     <div id="messages" role="log" aria-label="对话消息"></div>
@@ -51,16 +40,14 @@
   <form id="composer" class="composer">
     <div id="analysisActions" class="analysis-actions" role="group" aria-label="分析当前货源"></div>
     <div id="attachments" class="attachments"></div>
-    <div id="mentions" hidden role="listbox" aria-label="调用 Skill"></div>
     <div id="criteriaTags"></div>
-    <textarea id="question" aria-controls="mentions" aria-label="选品需求" maxlength="2000" rows="2" placeholder="输入 @ 调用 Skill，或直接描述选品需求"></textarea>
+    <textarea id="question" aria-label="选品需求" maxlength="2000" rows="2" placeholder="描述选品需求，或继续追问已有商品"></textarea>
     <div class="composer-actions">
       <div class="actions">
         <button type="button" id="upload">＋ 上传图片 / 文件</button>
         <input type="file" id="files" accept="image/jpeg,image/png,image/webp,.txt,.csv" multiple hidden>
         <button type="button" id="chooseProduct">从商品库选取</button>
         <button type="button" id="criteriaBtn">＋ 选品条件</button>
-        <button type="button" id="chooseSkill" aria-haspopup="dialog">选品助手 ▾</button>
       </div>
       <button class="primary" type="submit" id="send">发送 ↑</button>
     </div>
@@ -70,11 +57,7 @@
   </form>
   </div>
 </main><aside id="studyBoard" hidden aria-label="研究工作台"></aside>
-<dialog id="skillDialog" aria-labelledby="skillTitle">
-  <header><h2 id="skillTitle">切换 Skill</h2><button type="button" data-close>关闭</button></header>
-  <div id="dialogSkillsTabs" class="category-tabs" role="group" aria-label="按 Skill 分类筛选"></div>
-    <div id="dialogSkills" class="skill-grid"></div>
-</dialog>
+
 <dialog id="productDialog" aria-labelledby="productTitle">
   <header><h2 id="productTitle">从商品库选取</h2><button type="button" data-close>关闭</button></header>
   <input id="productSearch" type="search" aria-label="搜索商品" placeholder="按商品名称搜索">
@@ -89,6 +72,7 @@
   <form id="criteriaForm">
     <header><h2 id="criteriaTitle">选品条件</h2><button type="button" id="criteriaCancel">取消</button></header>
     <label>经营平台<select name="platform"><option value="">根据需求识别</option><option>1688</option><option>TikTok Shop</option><option>Amazon</option></select></label>
+    <label>研究任务<select name="intent"><option value="">自动识别</option></select></label>
     <label>商品类目<input name="category" maxlength="100" placeholder="如通勤背包、保温杯"></label>
     <fieldset id="marketFields">
       <label>目标站点<select name="market"><option value="">未指定</option><option>美国站</option></select></label>

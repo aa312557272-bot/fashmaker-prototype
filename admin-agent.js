@@ -14,7 +14,7 @@
   let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '', logUser = '';
   const pages = {
     skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围。', skills],
-    categories: ['Skill 分类管理','按展示顺序管理分类。每个入口只显示该用户有可见 Skill 的分类。', categories],
+    categories: ['Skill 分类管理','分类用于后台整理能力，不改变用户的快捷场景。', categories],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
     models: ['Agent 模型管理','为选品助手选择推理模型。工具开关、点数和 Skill 单独维护。', models],
     tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
@@ -113,11 +113,11 @@
       const matches = list.filter(c => c.name.toLowerCase().includes(query));
       $('#categoryCount').textContent = '（'+matches.length+'）';
       $('#clearCategory').disabled = !categoryQuery;
-      $('#categoryRows').innerHTML = table(['分类名称','关联 Skill','已启用','选品 Skill 页','排序','操作'],matches.map((c,i) => {
+      $('#categoryRows').innerHTML = table(['分类名称','关联 Skill','已启用','能力状态','排序','操作'],matches.map((c,i) => {
         const items = config.skills.filter(s => s.categoryId === c.id);
         const active = items.filter(s => s.enabled).length;
         return `<tr><td><b>${esc(c.name)}</b></td><td>${items.length}</td><td>${active}</td>
-          <td>${badge(active ? '显示' : '隐藏',!!active)}</td>
+          <td>${badge(active ? '有启用项' : '无启用项',!!active)}</td>
           <td><button data-up="${i}" ${i ? '' : 'disabled'}>上移</button><button data-down="${i}" ${i+1 === matches.length ? 'disabled' : ''}>下移</button></td>
           <td><button data-rename="${i}">编辑</button><button data-remove="${i}" ${items.length ? 'disabled' : ''}>删除</button></td></tr>`;
       }).join(''));
@@ -379,7 +379,7 @@
       <div class="skill-meta"><div>
         <label>名称<input required maxlength="24" name="title" placeholder="例如，背包竞品分析" value="${esc(item?.name || '')}" ${builtIn ? 'readonly' : ''}></label>
         ${builtIn ? '' : `<label>Skill 分类<select name="categoryId"><option value="">未分类（仅在全部中显示）</option>${options(config.categories,item?.categoryId)}</select></label>`}
-        <label>功能说明 <small>展示在用户端卡片上</small><input required name="detail" maxlength="90" placeholder="简述这个 Skill 能帮助用户做什么" value="${esc(item?.detail || '')}"></label>
+        <label>功能说明 <small>用于描述适用场景</small><input required name="detail" maxlength="90" placeholder="简述这个 Skill 能帮助用户做什么" value="${esc(item?.detail || '')}"></label>
         ${item ? '' : '<p class="draft-hint">已预填通用选品内容。请按业务需要修改下方的任务目标、工具箱引用、筛选规则和回复格式。</p>'}
       </div><div>
         <b>Skill 封面</b><div id="coverPreview"></div>
@@ -406,7 +406,7 @@
       <div class="row">
         <label><input type="checkbox" name="enabled" ${item?.enabled ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
         <label><input type="checkbox" name="preload" ${item?.preload ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 默认预装</label></div>
-      <p>启用后才会出现在用户端。停用会隐藏所有入口，保留原安装关系和历史。</p>
+      <p>启用并预装或派发后，选品助手可自动调用。停用后保留分配记录和历史。</p>
       <button class="primary">保存配置</button></form>
       <dialog id="toolPicker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle">引用平台工具箱</h2>
