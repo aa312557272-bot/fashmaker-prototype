@@ -566,7 +566,7 @@ V3.0 补充见[研究工作台](sourcing-workbench-flow.md)。展示形式由 Ag
 
 ### 选品工作台与 Skill
 
-conditions.platform 与 conditions.intent 分别保存平台、业务场景，默认空。[场景枚举与验收](sourcing-assistant-flow.md#平台与任务场景)。本版取消手动选择、@、安装页与历史恢复固定专项。保留后台预装和派发权限。消息 skillId 记录主要能力，skillIds 记录本轮调用顺序，按主调用结算；附加分析仅复用快照。只有处理状态小字显示调用名，结束后移除。
+conditions.platform 与 conditions.intent 分别保存平台、业务场景，默认空。[场景枚举与验收](sourcing-assistant-flow.md#平台与任务场景)。本版取消手动选择、@、安装页与历史恢复固定专项。标签另存 intent 标识，未选为 null。消息 skillId 记录主要能力，skillIds 记录本轮调用顺序，按主调用结算；附加分析仅复用快照。只有处理状态小字显示调用名，结束后移除。
 
 ### 原型对话存储结构
 
@@ -608,32 +608,31 @@ conditions.platform 与 conditions.intent 分别保存平台、业务场景，�
 
 ## 总后台 Agent 管理
 
-[Agent 配置](admin-agent-flow.md#agent-配置)存放在 selectionPolicy。版本从 1 开始，保存递增。role、intent、context、clarify、dispatch、review、output 均必填，各最多 2000 字符。reuse 默认开，requirePlatform 默认关，display 默认 auto，可选 always、manual。scenes 下五个业务场景可单独覆盖三项，未设置继承通用；instruction 可空，最多 1500 字符。优先当前显式场景，否则按本轮文字识别。routes 默认空，每组关键词输入最多 300 字符，逗号或顿号分隔，不区分英文大小写，不可重复。无显式任务时首个匹配优先，不能绕过授权。独立研究不传入上批候选。文字仅预览，场景开关及关键词规则按本机配置模拟执行。
+[统一能力池](admin-agent-flow.md#统一能力池与自动调度)以 enabled 控制候选能力。旧 selectionPolicy、assignments、preload 不参与调度。unifiedAgent 标记通用指令合并，保留旧记录。
 
 新增与编辑 Skill 均可多选上传参考附件，默认空，共最多 10 个，拒绝同名、空文件及不支持的扩展名。图片 JPG/JPEG、PNG、WebP、GIF ≤10 MiB，视频 MP4、MOV、WebM ≤100 MiB，文件 PDF、DOC(X)、XLS(X)、PPT(X)、TXT、CSV、MD、JSON ≤20 MiB。附件元数据保存在 skills[].attachments，二进制按独立 UUID 存入本机 IndexedDB，与封面分开。
 
-[ZIP 导入](admin-agent-flow.md#导入-skill-压缩包)每次一个 ZIP，最大 10 MiB，1–50 个定义文件、1–50 条记录，定义解压累计不超过 2 MiB。必填名称、说明、正文。名称最多 24 字符，说明超过 90 字符提示并截取，重名、缺项、超长名称跳过。可选记录默认勾选，统一分类默认未分类。新 UUID，版本 1，停用、不预装、无自定义封面，忽略包内授权及发布字段。
+[ZIP 导入](admin-agent-flow.md#导入-skill-压缩包)每次一个 ZIP，最大 10 MiB，1–50 个定义文件、1–50 条记录，定义解压累计不超过 2 MiB。必填名称、说明、正文。名称最多 24 字符，说明超过 90 字符提示并截取，重名、缺项、超长名称跳过。可选记录默认勾选，统一分类默认未分类。新 UUID，版本 1，停用、无自定义封面，忽略包内授权及发布字段。
 
-[流程与验收](admin-agent-flow.md) · 前后台同源共享 localStorage 的 `fashmaker-agent-config-v1`。仅模拟配置，默认 1 个通用助手、10 个预装、2 个按需专项。
+[流程与验收](admin-agent-flow.md) · 前后台同源共享 localStorage 的 `fashmaker-agent-config-v1`。仅模拟配置，默认 1 个通用助手、12 个启用专项。
 
 | 字段 | 约束 |
 | --- | --- |
 | `categories[]` | 按数组顺序展示。id 为稳定预置 ID 或 UUID，name 去首尾空格后 1–16 字符，不区分大小写去重，保留“全部”“未分类”。旧配置缺列表时初始化，空数组不重建。仅允许确认删除无绑定的分类。新增和编辑共用弹窗。搜索按名称去首尾空格、不区分大小写做包含匹配，默认空值，显示匹配数量，支持清空 |
 | `skills[].categoryId` | 专项可选单个分类 ID，新增默认空字符串，内置 auto 固定为空。空值只参与「全部」。分类按当前入口过滤后的可见项生成，空分类隐藏，失效筛选回到「全部」 |
 | `skills[].id / engine / mode` | 系统 ID 或新增 UUID。新增和编辑不展示执行模板字段。新增使用通用演示规则 engine=auto、mode=选品助手，独立 ID 区分内置助手。既有 Skill 保留原分析模式 |
-| `name / detail / enabled / preload` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认停用、非预装，列表支持直接切换启停并递增版本。auto 固定名称、启用、内置 |
+| `name / detail / enabled` | 去首尾空格，唯一名称 1–24 字，说明 1–90 字。新增默认停用，列表支持直接切换启停并递增版本。auto 固定名称、启用、内置 |
 | `points / version` | 旧 Skill 单价退出计费。版本从 1 开始，保存编辑或变更关联提示词递增 |
-| `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。跨 Agent 共享，默认含公开搜索与网页核实规则。每轮只组合 global 与当前 Skill 的 prompt，选品身份仅写入 auto 的默认正文。旧默认值按全文匹配升级，自定义值保留，静态演示仅预览 |
+| `global` | 「提示词管理」的唯一编辑字段，去首尾空白后必填。手动变更递增所有 Skill 版本，不改动专项内容。跨 Agent 共享，默认含公开搜索与网页核实规则。每轮只组合 global 与当前 Skill 的 prompt，选品身份纳入全局提示词。旧默认值按全文匹配升级，自定义值保留，静态演示仅预览 |
 | `skills[].prompt` | 「Skill 管理」新增、编辑页的 Skill 内容。Markdown 文本，去首尾空白后必填。与卡片说明 detail 独立。新增预填[八段通用正文](sourcing-assistant-prompt.md#新增-skill-的通用正文)，含 1688 工具箱引用。每次新增读取独立初始值，编辑只读入该项原 prompt 并允许改写，调试按全局、专项顺序预览 |
 | `skills[].coverId` | 可空 UUID，无值时新增使用通用封面，已有 Skill 沿用各自的默认封面。每个 Skill 一张 JPG、PNG 或 WebP，建议宽高比 2∶1，按中心等比裁切。保存时写入同源 IndexedDB 的 fashmaker-skill-covers 库 covers 表。更换使用新 ID，恢复默认后保存为空。取消编辑或无效文件不改变已保存封面 |
 | 正文快捷引用 | 编辑框下方依次为引用工具箱和引用变量。变量插入 `{{变量名称}}` 并选中括号内文字。支持替换选区、手填名称，直接存入 prompt，不单独建字段或授权 |
 | `skills[].platforms / tools` | 按正文 @工具箱(1688) 提取去重平台，允许多次插入并保留各处原文，重复标记不增加调用或费用，动态读取 tools[].platform 下的接口。旧 tools ID 列表仅在无平台绑定时兼容。首次检索需 search，按需追加 detail，缺详情的追问只补 detail。移除引用后禁止专业检索，仍可使用启用的公共能力 |
-| `modelId` | 选品助手独立选择 kimi（Kimi K3，默认）、gpt、deepseek、claude。切换不改公共能力、授权、Skill、安装或历史 |
+| `modelId` | 选品助手独立选择 kimi（Kimi K3，默认）、gpt、deepseek、claude。切换不改公共能力、授权、Skill或历史 |
 | `common[id]` | web_search、web_fetch、file_parse 的 enabled 默认 true。仅配置启停，能力名称、摘要和展开说明由开发维护。旧配置 provider 忽略，历史日志中的该字段不展示 |
 | `publicSource` | 公共模拟结果为 true，不复用为 1688 货源。已知链接只计划读取，初次搜索仅计一次。needsFetch 标记证据不足，pageRead 标记已补读。确认追加只调用一次 web_fetch，复用已核实结果为零次。公共能力共用 boxRates[系统公共] |
 | `boxRates[platform]` | 工具箱单价为 0–9999 整数点，默认 2，0 免费。按各平台调用次数乘以单价求和。正数在助手消息内显示意图、接口及次数、统一单价、合计和余额。可确认、调整需求或取消。确认前不查新商品，计划外补查在对话内单独确认，拒绝时保留既有结果。模型计费沿用原配置 |
 | `tools[]` | 按 platform 分组，默认展开。旧记录缺平台时 search、detail 归入 1688，其他归入未分类。search 和 detail，默认均启用。每批模拟成本 cost 为 0–9999 整数分，初始分别 2 和 3。复用快照不调用 |
-| `assignments[userId/skillId]` | active、source、at。启用后按个人指定状态、本人旧安装标记、预装配置顺序取值，手动移除优先于预装 |
 | `agentLogs[]` | 复用账户中心存储，含调用 id、at、workspaceId、space、userId、user、skillId、name、version、debug、status、tools、model、capabilities、points、cost、estimate（报价）、charges（平台、次数、单价）、supplement（追加）。按调用 ID 去重，只有正数扣点写同 ID 的 consume 流水，delta 取负数 |
 | 调用筛选与汇总 | 来源、userId、skillId 默认全部，条件取交集。旧演示用户记录缺 userId 时归属 SELF。按 userId 与 skillId 组合分组，调试按 skillId 单独分组。单表展示次数、成功次数、实扣点数、接口成本及最近调用，点击次数展开原始明细 |
 | 对话 `billing` | 本轮最后一条助手消息附调用快照，回看不重算。旧对话可缺省。未交付不写消费流水 |

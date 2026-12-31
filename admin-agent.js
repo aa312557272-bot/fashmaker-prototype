@@ -14,14 +14,12 @@
   let directDebug=false;
   let selected = 'sourcing', page, config, skill, logFilter = 'all', logSkill = '', logUser = '';
   const pages = {
-    config:['Agent 配置','管理选品助手的专属指令与执行策略。',policyPage],
-    skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容、预装范围。', skills],
+    skills: ['Skill 管理','管理 Skill 封面、功能说明、执行内容和启用状态。', skills],
     categories: ['Skill 分类管理','分类用于后台整理能力，不改变用户的快捷场景。', categories],
     debug: ['Agent 调试工作台','用选品助手的本地规则试跑任务。调试记日志，用户不扣点。', debug],
     models: ['Agent 模型管理','为选品助手选择推理模型。工具开关、点数和 Skill 单独维护。', models],
     tools: ['数据接口管理','由开发团队维护 · 每个平台一个工具箱，Skill 引用平台后按需调用，成本按批估算，与用户扣点分开计算。', tools],
-    prompts: ['提示词管理','所有 Agent 共用的规则。业务身份和具体任务在「Skill 管理」中配置。', prompts],
-    users: ['用户安装管理','按用户分配 Skill，同一个用户在不同空间共享安装状态。', users],
+    prompts: ['全局提示词管理','统一维护选品助手的职责、澄清、调度和输出规则。专业方法在 Skill 管理中维护。', prompts],
     logs: ['调用日志与费用统计','按调用记录汇总用户实扣点数与模拟接口成本。', logs]
   };
   function options(list, id) {
@@ -29,6 +27,8 @@
   }
   const picker = () => `<label>选择 Skill<select id="pick">${options(config.skills, selected)}</select></label>`;
   function render(message = '') {
+    const redirect={'#agent-config':'#agent-prompts','#agent-users':'#agent-skills'}[location.hash];
+    if(redirect) history.replaceState(null,'',redirect);
     page = location.hash.slice(7);
     const active = location.hash.startsWith('#agent-') && Object.hasOwn(pages, page);
     root.hidden = !active;
@@ -68,7 +68,7 @@
       <div class="row"><input type="search" id="categorySearch" placeholder="搜索分类名称" aria-label="搜索分类名称">
       <button id="clearCategory">清空</button><button id="addCategory" class="primary">＋ 新增分类</button></div></div>
       <div id="categoryRows"></div>
-      <p>「全部」固定在首位。首页和对话只统计已安装项。删除前需移出全部关联 Skill，包括已停用项。 <a href="#agent-skills">管理 Skill →</a></p></section>
+      <p>「全部」固定在首位。分类只用于后台整理。删除前需移出全部关联 Skill，包括已停用项。 <a href="#agent-skills">管理 Skill →</a></p></section>
       <dialog id="categoryDialog" aria-labelledby="categoryTitle"><form>
         <div class="bar"><h2 id="categoryTitle"></h2><button type="button" id="closeCategory" aria-label="关闭">×</button></div>
         <label>分类名称<input name="categoryName" required maxlength="16" placeholder="输入分类名称，最多 16 个字符" autofocus></label>
@@ -145,17 +145,16 @@
     const all = config.skills;
     body.innerHTML = metrics([
       ['全部 Skill', all.length], ['已启用', all.filter(s => s.enabled).length],
-      ['默认预装', all.filter(s => s.preload && s.enabled && s.id !== 'auto').length],
-      ['待用户安装', all.filter(s => !s.preload && s.enabled).length]
+      ['已停用',all.filter(s=>!s.enabled).length],
+      ['已关联专业工具箱',all.filter(s=>s.platforms?.length).length]
     ]) + `<section><div class="bar"><h2>选品助手</h2><button id="importZip">导入 ZIP</button><button id="add" class="primary">＋ 新增 Skill</button></div>
-      ${table(['封面 / 名称 / 版本','分类','发布状态','安装方式','操作'],all.map(s =>
+      ${table(['封面 / 名称 / 版本','分类','发布状态','操作'],all.map(s =>
       `<tr><td><div class="row"><div class="coverThumb"></div><b>${esc(s.name)}</b> <small>v${s.version}</small></div></td>
         <td>${s.id === 'auto' ? '系统内置' : esc(config.categories.find(c => c.id === s.categoryId)?.name || '未分类')}</td>
         <td>${badge(s.enabled ? '已启用' : '已停用', s.enabled)}</td>
-        <td>${s.id === 'auto' ? '系统内置' : s.preload ? '默认预装' : '按需安装'}</td>
         <td>${s.id === 'auto' ? '' : `<button data-toggle="${s.id}">${s.enabled ? '停用' : '启用'}</button>`}<button data-edit="${s.id}">编辑</button>
         <a href="#agent-debug" data-run="${s.id}">调试</a></td></tr>`).join(''))}
-      <p>按工具箱单价和实际调用次数计点。安装免费，未得到有效结果不扣点。</p></section>`;
+      <p>按工具箱单价和实际调用次数计点。未得到有效结果不扣点。</p></section>`;
     root.querySelectorAll('.coverThumb').forEach((node,i) => node.append(SkillCover.render(all[i])));
     root.querySelectorAll('[data-toggle]').forEach(btn => btn.onclick = () => {
       const skill = all.find(s => s.id === btn.dataset.toggle);
@@ -254,7 +253,7 @@
     const modal = document.createElement('dialog');
     modal.style.cssText='width:min(650px,94vw);max-height:85vh;padding:24px;border:1px solid #69776d;border-radius:18px;color:inherit;background:inherit;background-color:Canvas;color:CanvasText';
     modal.innerHTML = `<div class="bar"><h2>导入 Skill 压缩包</h2><button id="zipClose">关闭</button></div>
-      <p><a href="skill-import-example.zip" download>下载示例包</a> · 选择 ZIP（最多 10 MB），支持 skills.json 或一个或多个 SKILL.md。仅读取定义，不执行脚本。重名跳过，导入后默认停用、未预装。</p>
+      <p><a href="skill-import-example.zip" download>下载示例包</a> · 选择 ZIP（最多 10 MB），支持 skills.json 或一个或多个 SKILL.md。仅读取定义，不执行脚本。重名跳过，导入后默认停用。</p>
       <input aria-label="选择 ZIP" type="file" accept=".zip">
       <label>归入分类<select><option value="">未分类</option>${options(config.categories)}</select></label>
       <p aria-live="polite"></p><div class="zipRows" style="max-height:40vh;overflow:auto;overflow-wrap:anywhere"></div>
@@ -315,7 +314,7 @@
           if(issue)continue;
           seen.add(name.toLowerCase());
           const box=row.querySelector('input');box.onchange=count;
-          rows.push({box,item:{...newSkillDefaults,id:crypto.randomUUID(),version:1,name,detail:detail.slice(0,90),prompt,platforms,tools,enabled:false,preload:false}});
+          rows.push({box,item:{...newSkillDefaults,id:crypto.randomUUID(),version:1,name,detail:detail.slice(0,90),prompt,platforms,tools,enabled:false}});
         }
         count();
         submit.onclick=()=>{
@@ -407,8 +406,8 @@
       <p>保存后可在调试工作台预览全局提示词和本 Skill 内容。Demo 使用本地规则模拟回答。</p>
       <div class="row">
         <label><input type="checkbox" name="enabled" ${item?.enabled ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 启用</label>
-        <label><input type="checkbox" name="preload" ${item?.preload ? 'checked' : ''} ${builtIn ? 'disabled' : ''}> 默认预装</label></div>
-      <p>启用并预装或派发后，选品助手可自动调用。停用后保留分配记录和历史。</p>
+      </div>
+      <p>启用后，选品助手可自动调用。停用不影响历史记录。工具权限和费用单独校验。</p>
       <button class="primary">保存配置</button></form>
       <dialog id="toolPicker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle">引用平台工具箱</h2>
@@ -520,7 +519,7 @@
         return;
       }
       const next = {...base, attachments, name, detail, prompt, categoryId:builtIn ? '' : f.categoryId.value, ...refreshTools(), coverId: draft ? crypto.randomUUID() : coverId,
-        enabled: f.enabled.checked, preload: f.preload.checked,
+        enabled: f.enabled.checked,
         version: (item?.version || 0) + 1, id: item?.id || crypto.randomUUID()};
       submit.disabled = true;
       let committed = false;
@@ -556,106 +555,22 @@
       <div class="row"><button class="primary">保存模型</button><a href="#agent-debug">调试验证 →</a></div></form>
       <section><div class="bar"><h2>公共能力</h2><a href="#agent-tools">查看能力与限制 →</a></div>
       ${agent.sharedTools(config).map(t => `<p class="bar">${t.name} ${badge(t.enabled ? '已启用' : '已停用',t.enabled)}</p>`).join('')}
-      <p>切换仅对新请求生效。保留历史、Skill 版本、安装关系与工具箱配置。</p></section></div>`;
+      <p>切换仅对新请求生效。保留历史、Skill 版本与工具箱配置。</p></section></div>`;
     $('form').onsubmit = event => {
       event.preventDefault();
       const id = event.target.elements.modelId.value;
       update(data => { data.modelId = id; },'模型已更新，公共工具配置保持不变。');
     };
   }
-  const policyLabels={role:'角色与职责',intent:'意图识别',context:'上下文复用',clarify:'需求澄清',dispatch:'Skill 调度',review:'结果检查',output:'结果输出'};
-  function policyPage(body){
-    const current=config.selectionPolicy;
-    const fields=Object.entries(policyLabels);
-    const field=([key,title])=>`<label>${title}<textarea name="${key}" rows="3" maxlength="2000" required>${esc(current[key])}</textarea></label>`;
-    body.innerHTML=`<form id="policyForm">
-      <div class="bar"><h2>选品助手　${badge('v'+current.version)}</h2>
-      <div class="row"><button type="button" id="resetPolicy">恢复默认草稿</button><button class="primary">保存配置</button></div></div>
-      <p>仅影响选品助手。开关和关键词规则保存后从下一轮生效。文字指令可在调试页预览，本地演示未连接模型。</p>
-      ${field(fields[0])}
-      <h2>业务场景</h2>
-      <p>展开场景可覆盖通用设置。流程说明供模型使用，三个选项直接影响本地演示。关键词研究暂未开放。</p>
-      <div class="policySteps" id="scenePolicies"></div>
-      <h2>通用执行流程</h2>
-      <p>按固定顺序执行，展开节点编辑对应指令。</p>
-      <div class="policySteps">${['intent','context','clarify','dispatch','授权与积分确认','执行工具与记录消耗','review','output'].map((key,i)=>{
-        const step=fields.find(f=>f[0]===key);
-        const title=`<b>0${i+1}</b>　${step?step[1]:key}`;
-        return step?`<details><summary>${title}</summary>${field(step)}</details>`:`<div>${title}　<small>系统控制 · 不可跳过</small></div>`;
-      }).join('')}</div>
-      <h2>调度与展示规则</h2>
-      <label><input type="checkbox" name="reuse"> 允许复用同一会话最近的商品快照</label>
-      <label><input type="checkbox" name="requirePlatform"> 首次选品检索前要求明确平台</label>
-      <label>研究工作台<select name="display"><option value="auto">按任务自动展开</option><option value="always">有候选时展开</option><option value="manual">仅手动打开</option></select></label>
-      <div class="bar"><h2>关键词优先规则</h2><button type="button" id="addRoute">＋ 添加规则</button></div>
-      <p>未选任务标签时，从上到下匹配第一条包含任一关键词的规则。未命中沿用自动调度。停用或未授权的能力不会执行。</p>
-      <div id="policyRoutes"></div><p id="policyIssue" role="alert"></p>
-      <div class="row"><button class="primary">保存配置</button><a href="#agent-debug">前往调试 →</a></div>
-    </form>`;
-    const form=$('#policyForm'), f=form.elements, list=$('#policyRoutes');
-    function add(rule={words:[]}){
-      const row=document.createElement('div');row.className='row';
-      row.innerHTML=`<input required maxlength="300" aria-label="触发关键词" placeholder="如 比价、谁更便宜" value="${esc(rule.words.join('、'))}"><select aria-label="目标 Skill">${options(config.skills,rule.id)}</select><button type="button">移除</button>`;
-      row.querySelector('button').onclick=()=>row.remove();list.append(row);
-    }
-    function fill(data){
-      for(const [key] of fields)f[key].value=data[key];
-      for(const key of ['reuse','requirePlatform'])f[key].checked=data[key];
-      f.display.value=data.display;
-      $('#scenePolicies').innerHTML=Object.entries(agent.sceneFlows).map(([name,flow])=>{
-        const overrides=data.scenes[name]||{};
-        return `<details data-scene="${name}"><summary>${name}　<small>${flow}</small></summary>
-          <label>场景执行要求<textarea rows="2" maxlength="1500" placeholder="${flow}">${esc(overrides.instruction||'')}</textarea></label>
-          <div class="row">${[['reuse','上下文',['允许复用','独立研究']],['requirePlatform','首次检索',['明确平台','按需澄清']],['display','结果展示',['自动展开判断','有候选就展开','仅手动打开']]].map(([key,title,labels])=>
-          `<label>${title}<select data-setting="${key}"><option value="">跟随通用</option>${labels.map((label,i)=>{
-            const val=key==='display'?['auto','always','manual'][i]:String(i===0);
-            return `<option value="${val}" ${String(overrides[key])===val?'selected':''}>${label}</option>`;
-          }).join('')}</select></label>`).join('')}</div></details>`;
-      }).join('');
-      list.replaceChildren();data.routes.forEach(add);
-    }
-    fill(current);
-    $('#addRoute').onclick=()=>add();
-    $('#resetPolicy').onclick=()=>{fill(agent.defaultPolicy());$('#policyIssue').textContent='已恢复默认草稿，保存后生效。'};
-    form.oninvalid=e=>{const panel=e.target.closest('details');if(panel)panel.open=true};
-    form.addEventListener('invalid',form.oninvalid,true);
-    form.onsubmit=e=>{
-      e.preventDefault();
-      const next={version:current.version+1,reuse:f.reuse.checked,requirePlatform:f.requirePlatform.checked,display:f.display.value,routes:[]};
-      for(const [key,title] of fields){
-        next[key]=f[key].value.trim();
-        if(!next[key]){const d=f[key].closest('details');if(d)d.open=true;f[key].focus();$('#policyIssue').textContent='请填写'+title;return}
-      }
-      next.scenes={};
-      for(const section of $('#scenePolicies').children){
-        const item={instruction:section.querySelector('textarea').value.trim()};
-        for(const option of section.querySelectorAll('select')){
-          if(option.value)item[option.dataset.setting]=option.dataset.setting==='display'?option.value:option.value==='true';
-        }
-        next.scenes[section.dataset.scene]=item;
-      }
-      const seen=new Set();
-      for(const row of list.children){
-        const words=row.querySelector('input').value.split(/[、,，]/).map(w=>w.trim()).filter(Boolean);
-        if(!words.length||words.some(w=>{const k=w.toLowerCase();if(seen.has(k))return true;seen.add(k);return false})){
-          $('#policyIssue').textContent='请填写有效关键词，关键词不能重复。';return;
-        }
-        next.routes.push({words,id:row.querySelector('select').value});
-      }
-      if(update(data=>{data.selectionPolicy=next},'选品助手配置已保存，下一轮生效。'))window.scrollTo(0,0);
-    };
-  }
   function debug(body) {
-    const policy=config.selectionPolicy;
-    body.innerHTML = `<div class="split"><form><h2>测试输入</h2><p>模型 · ${esc(agent.binding(config).name)}　<a href="#agent-models">切换模型</a></p><label><input type="checkbox" id="autoDebug" checked> 使用 Agent 自动调度 · v${policy.version}</label><div id="manualPick" hidden>${picker()}</div>
+    body.innerHTML = `<div class="split"><form><h2>测试输入</h2><p>模型 · ${esc(agent.binding(config).name)}　<a href="#agent-models">切换模型</a></p><label><input type="checkbox" id="autoDebug" checked> 使用 Agent 自动调度</label><div id="manualPick" hidden>${picker()}</div>
       <label>用户需求<textarea required rows="5" name="question">${esc(skill.engine === 'product' ? '分析通勤背包的第一个商品' : skill.example)}</textarea></label>
       <button class="primary">运行调试</button> <a href="#agent-logs">查看日志 →</a>
       <p>试试「找通勤背包」或「分析亚马逊美国站保温杯」。公共检索使用本地样本，未访问真实网页。</p></form>
       <section><h2>执行结果</h2><div id="trace"><p>运行后查看当前 Skill、接口明细和模拟答复。</p></div>
       <p id="debugTools">关联能力　系统公共工具　${skill.platforms?.length ? esc(skill.platforms.join('、')) + ' 工具箱 · 按需调用' : skill.tools.map(id => esc(config.tools.find(t => t.id === id)?.name || id)).join(' → ')}</p>
       <details id="instructions"><summary>指令预览 · 不调用模型</summary>
-        <p>全局提示词</p><pre>${esc(config.global)}</pre>
-        <p>Agent 专属配置 · <a href="#agent-config">编辑</a></p>${Object.entries(policyLabels).map(([k,title])=>`<b>${title}</b><pre>${esc(policy[k])}</pre>`).join('')}
+        <p><a href="#agent-prompts">全局提示词</a></p><pre>${esc(config.global)}</pre>
         <div id="debugInstructions"></div></details></section></div>`;
     const refreshDebug=()=>{
       $('#debugTools').hidden=$('#manualPick').hidden=$('#autoDebug').checked;
@@ -669,13 +584,10 @@
       const question = e.target.elements.question.value.trim();
       if (!question) return;
       const automatic=$('#autoDebug').checked;
-      const effective=agent.resolvePolicy(question);
-      const sceneText=automatic&&effective.scene ? `<p>场景 · ${esc(effective.scene)}　${effective.reuse?'允许复用':'独立研究'}</p><p>${esc(agent.sceneFlows[effective.scene])}</p>`:'';
-      const clarification=automatic&&agent.clarification(question);
       const chain=automatic?agent.selectCapabilities(question):[skill];
       $('#debugInstructions').replaceChildren();
-      if(clarification||chain.some(s=>!s)){
-        $('#trace').textContent=clarification||'未开放该能力，请检查启用状态及用户授权。';return;
+      if(chain.some(s=>!s)){
+        $('#trace').textContent='该能力当前不可用，请检查启用状态。';return;
       }
       const [target,...extras]=chain;
       const run=agent.execute(target,question);
@@ -684,9 +596,9 @@
       if(!run.error&&batch?.offers.length)for(const extra of extras){
         run.replies.push(agent.analyzeResults(question,batch,extra.mode));used.push(extra);
       }
-      $('#debugInstructions').innerHTML=(automatic&&effective.instruction?'<pre>'+esc(effective.instruction)+'</pre>':'')+used.map(s=>`<b>${esc(s.name)}</b><pre>${esc(s.prompt)}</pre>`).join('');
+      $('#debugInstructions').innerHTML=used.map(s=>`<b>${esc(s.name)}</b><pre>${esc(s.prompt)}</pre>`).join('');
       accounts.recordAgent({...agent.entry(target,run,true),skillIds:used.map(s=>s.id)});
-      $('#trace').innerHTML = `${sceneText}${badge(run.status,run.status === '成功')}　${used.map(s=>esc(s.name)).join(' → ')} · v${target.version}
+      $('#trace').innerHTML = `${badge(run.status,run.status === '成功')}　${used.map(s=>esc(s.name)).join(' → ')} · v${target.version}
         <p>模型 · ${esc(run.model)}</p><p>调试 0 点　正式执行 ${run.points} 点　接口成本 ${money(run.cost)}</p>
         <p>${esc(run.reason)}</p><p>${run.tools.map(t => esc(t.name) + (t.enabled ? '' : '（停用）')).join(' → ') || '未调用接口'}</p>
         ${run.error ? '' : run.replies.map(r => `<pre>${esc([r.summary, r.text].filter(Boolean).join('\n'))}</pre>` +
@@ -740,8 +652,8 @@
   }
   function prompts(body) {
     body.innerHTML = `<form>
-      <label>全局提示词<textarea rows="14" required name="global">${esc(config.global)}</textarea></label>
-      <p>全局提示词适用于所有 Skill，保存变更会更新全部版本。权限、接口开关与扣点由系统控制。</p>
+      <label>全局提示词<textarea rows="22" required name="global">${esc(config.global)}</textarea></label>
+      <p>全局提示词适用于所有 Skill，保存变更会更新全部版本。原型仅预览指令，不调用模型。权限、接口开关与扣点由系统控制。</p>
       <button class="primary">保存全局提示词</button> <a href="#agent-debug">调试预览 →</a></form>`;
     $('form').onsubmit = e => {
       e.preventDefault();
@@ -752,26 +664,6 @@
         data.global = global;
       }, '全局提示词已保存');
     };
-  }
-  function users(body) {
-    const members = accounts.read().workspaces.flatMap(space => space.members).filter(m => m.status === 'active');
-    const unique = [...new Map(members.map(m => [m.id,m])).values()];
-    const locked = selected === 'auto' || !skill.enabled;
-    body.innerHTML = `<section>${picker()}<p>${locked ? '系统内置或已停用，无法更改安装。' : '勾选用户可批量安装或移除。移除后用户可自行重新安装。'}</p>
-      ${table(['选择','用户','账号','安装来源'],unique.map(m => `
-        <tr><td><input type="checkbox" aria-label="${esc(m.name)}" value="${esc(m.id)}" ${locked ? 'disabled' : ''}></td>
-        <td>${esc(m.name)} ${m.id === accounts.SELF ? '（当前用户）' : ''}</td><td>${esc(m.email)}</td>
-        <td>${badge(agent.assignment(skill,m.id) || '未安装',agent.installed(skill,m.id))}</td></tr>`).join(''))}
-      <div class="row"><button class="primary" id="install" disabled>为所选用户安装</button><button id="remove" disabled>移除安装</button></div></section>`;
-    const checked = () => [...root.querySelectorAll('input:checked')].map(el => el.value);
-    $('table').onchange = () => { $('#install').disabled = $('#remove').disabled = !checked().length; };
-    function apply(active) {
-      const ids = checked();
-      agent.assign(ids, selected, active);
-      render(`已为 ${ids.length} 位用户${active ? '安装' : '移除'}「${skill.name}」`);
-    }
-    $('#install').onclick = () => apply(true);
-    $('#remove').onclick = () => apply(false);
   }
   function logs(body) {
     const data = accounts.read();

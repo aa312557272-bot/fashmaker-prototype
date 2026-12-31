@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const runtime = window.AgentRuntime;
   const input = $('question');
-  const allowed = skill => skill.enabled && runtime.installed(skill,FashAccountStore.SELF);
+  const allowed = skill => skill.enabled;
   let inConversation = false;
   let chat = null;
   let images = [];
@@ -555,14 +555,12 @@
       return;
     }
     lock(true);
-    const user = { role: 'user', text: question, original, conditions:{...conditions}, images, product };
-    const policy=runtime.resolvePolicy(question,conditions.intent);
-    const previous = policy.reuse ? chat?.messages.findLast((message) => message.summary) : undefined;
+    const intentCodes={'发现商品':'find_products','评估单品':'evaluate_product','竞品对比':'compare_products','市场机会':'market_research','关键词研究':'keyword_research','寻找货源':'find_suppliers'};
+    const user = { role: 'user', text: question, original, intent:intentCodes[conditions.intent]||null, conditions:{...conditions}, images, product };
+    const previous = chat?.messages.findLast(message=>message.summary);
     const workspaceId = FashAccountStore.current().id;
     const last = chat?.messages.at(-1);
     const request = last?.clarification ? question + ' ' + last.clarification : question;
-    const clarification=runtime.clarification(request,previous,conditions,images,product);
-    if(clarification){lock(false);$('notice').textContent=clarification;return}
     const chain=runtime.selectCapabilities(request,previous,conditions,images);
     if(chain.some(s=>!s)){
       lock(false);$('notice').textContent='当前未开放这项分析，请调整需求或联系管理员。';return;
@@ -681,8 +679,8 @@
       const analysis = replies.some(m => m.analysisMode && m.analysisSource);
       const result = batch || (analysis && previous);
       const research = Boolean(user.conditions.intent && user.conditions.intent!=='寻找货源') || analysis || /研究|对比|比较|分析|市场|深度|选品|竞品|趋势|评估|哪款更/.test(question);
-      if (result?.offers?.length && (policy.display==='always'||(policy.display==='auto'&&research))) study(result);
-      else if(policy.display==='manual'||batch) closeBoard();
+      if (result?.offers?.length && research) study(result);
+      else if(batch) closeBoard();
     } catch {
       renderChat();
       $('notice').textContent = '对话保存失败，输入已保留，请重试。';

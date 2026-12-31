@@ -99,14 +99,4 @@
 #agentAdmin .mediaSlot{display:grid;place-items:center;background:#f5f3fc;color:#6252ab;min-height:58px;border-radius:8px;overflow:hidden}
 #agentAdmin .mediaSlot :is(video,img){width:100%;height:106px;object-fit:contain}
 
-#agentAdmin #policyForm{max-width:960px}
-#agentAdmin #policyForm h2{margin:18px 0 12px}
-#agentAdmin .policySteps{border:1px solid #e1dfea;border-radius:12px;overflow:hidden}
-#agentAdmin .policySteps>*{padding:14px 18px;border-bottom:1px solid #eeeaf4}
-#agentAdmin .policySteps>div{background:#f7f7fa;color:#646176}
-#agentAdmin .policySteps b{font:600 13px monospace;color:#8175ae}
-#agentAdmin .policySteps details[open]{background:#faf8ff}
-#agentAdmin #policyRoutes .row{margin:12px 0}
-#agentAdmin #policyRoutes input{flex:1;min-width:160px}
-#agentAdmin #policyIssue{color:#a43449}
 #agentAdmin #manualPick[hidden]{display:none}

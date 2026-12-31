@@ -39,8 +39,8 @@ window.AgentRuntime = (() => {
     { id: 'supply', name: '库存核查', detail: '核查库存能否满足起订量，标出缺货和未知项。', example: '通勤背包' },
     { id: 'volume', name: '销量排行', detail: '按展示销量下限排序，查看各款销售表现。', example: '通勤背包' },
     { id: 'sample', name: '拿样检查', detail: '针对每款商品列出打样前需要核实的事项。', example: '通勤背包' },
-    { id: 'supplier', optional: true, name: '供应商对照', detail: '按货源列出供应商和起订条件。', example: '通勤背包' },
-    { id: 'shortage', optional: true, name: '补货缺口', detail: '计算现有库存距离起订量还差多少件。', example: '通勤背包' }
+    { id: 'supplier', name: '供应商对照', detail: '按货源列出供应商和起订条件。', example: '通勤背包' },
+    { id: 'shortage', name: '补货缺口', detail: '计算现有库存距离起订量还差多少件。', example: '通勤背包' }
   ];
   function toolboxes(registry) {
     const boxes = new Map();
@@ -436,6 +436,10 @@ window.AgentRuntime = (() => {
 展示商品卡片，保留主图、标题、原价标签、销量及供应商原文。直接对比上架、价格、库存和销量。区分零库存和未知库存，带加号的销量只按下限解释。明确指定单品时分析该款，多款统计时注明样本数及可比范围。
 优先推荐满足硬条件、在售且库存达到采购量的候选。核对起订量与适用单价，按单价乘采购量估算货款，注明未计费用。说明试单风险和需询价的事项。候选不足时说明限制，不强行推荐。`;
   const sourcingPrompt = previousSourcingPrompt.replace('通过 @接口(search) 查找商品，再用 @接口(detail) 核实','使用 @工具箱(1688) 查找商品，按需核实');
+  const orchestration=`## 9. 选品助手职责与调度
+你是跨境电商选品助手。识别经营目标、平台、商品、预算和时间范围。场景标签仅提示本轮目标，未选或超出预设场景的需求同样可以处理。条件冲突或缺少影响执行的关键信息时先澄清，不重复追问。
+结合本轮需求和已授权的历史证据拆解任务。先检查范围、日期和资料是否可复用。按当前启用能力的名称、说明、输入输出与工具权限选择一个或多个 Skill，按依赖顺序执行，不能要求用户安装或切换。单步只使用该能力的专业指令。能力不足时说明限制，不虚构调用。
+新增查询前提交执行计划和系统报价，获得明确授权后再调用。超预算暂停。复用已有候选做对比或统计时避免重复取数。核查币种、缺失值、来源和样本范围，先给结论，再列证据、风险和下一步。普通咨询直接答复，复杂研究交给工作台。`;
   const defaults = {
     global: `# FashMaker 全局规则
 
@@ -467,9 +471,8 @@ window.AgentRuntime = (() => {
       {id: 'search', platform: '1688', name: '1688 商品搜索', fields: '商品名、展示价、销量、主图', enabled: true, cost: 2},
       {id: 'detail', platform: '1688', name: '1688 商品详情', fields: '上架状态、起订量、库存、供应商', enabled: true, cost: 3}
     ],
-    assignments: {},
     skills: skills.map(skill => ({
-      ...skill, mode: skill.name, engine: skill.id, enabled: true, preload: !skill.optional,
+      ...skill, mode: skill.name, engine: skill.id, enabled: true,
       platforms: ['1688'], tools: [], prompt: skill.id === 'auto' ? sourcingPrompt : '@工具箱(1688)\n\n' + initialContent(skill), version: 1
     }))
   };
@@ -509,26 +512,17 @@ window.AgentRuntime = (() => {
     data.boxRates ??= {};
     data.boxRates[publicBox] ??= 2;
     for (const platform of toolboxes(data.tools).keys()) data.boxRates[platform] ??= 2;
-    data.selectionPolicy={...structuredClone(policyDefaults),...data.selectionPolicy};
+    // Legacy routing and assignments remain inert. Preserve existing operator-written instructions.
+    if(!data.unifiedAgent){
+      const old=data.selectionPolicy;
+      const notes=['role','intent','context','clarify','dispatch','review','output'].map(k=>old?.[k]?.trim()).filter(Boolean);
+      data.global += '\n\n'+orchestration+(notes.length?'\n\n## 原通用执行要求\n'+notes.join('\n'):'');
+      data.unifiedAgent=true;
+    }
     return data;
   }
   function save(data) {
     localStorage.setItem(key, JSON.stringify(data));
-  }
-  function assignment(skill, user) {
-    if (skill.id === 'auto') return '系统内置';
-    const record = config().assignments[user + '/' + skill.id];
-    if (record) return record.active ? record.source : '';
-    if (user === FashAccountStore.SELF && localStorage.getItem('fashmaker-sourcing-installed:' + skill.id) === '1') return '用户安装';
-    return skill.preload ? '默认预装' : '';
-  }
-  function assign(users, id, active, source = '后台派发') {
-    const data = config();
-    if (id === 'auto') throw Error('通用助手为系统内置');
-    for (const user of users) {
-      data.assignments[user + '/' + id] = {active, source, at: Date.now()};
-    }
-    save(data);
   }
   function entry(skill, run, debug) {
     return {
@@ -549,48 +543,15 @@ window.AgentRuntime = (() => {
   }
   const plan = route.bind(null,true);
   const execute = route.bind(null,false);
-  const policyDefaults={
-    version:1,
-    role:'你是跨境电商选品助手。根据市场、报价和采购约束，帮助商家筛选商品、识别风险，给出有证据的下一步建议。',
-    intent:'先识别用户的目标、平台和研究对象。当前明确要求优先，条件冲突先确认。',
-    clarify:'只追问会改变研究结论或查询范围的缺项，不重复询问已经提供的条件。',
-    context:'优先复用本会话最近一批有效数据，区分采购和销售平台。证据缺失时明确标注。',
-    dispatch:'在可用能力中按需求选择，先检索再分析。多项分析共享同一批数据，避免重复查询。',
-    review:'核对来源、时间、币种和样本范围。区分缺失和零值，不根据评价数推算销量。',
-    output:'先给可执行的结论，再列出依据、风险及需核实的事项。没有足够证据时不强行推荐。',
-    reuse:true, requirePlatform:false, display:'auto', routes:[],scenes:{}
-  };
-  const sceneFlows={
-    '发现商品':'确认平台与品类 → 检索候选 → 核对筛选条件 → 推荐待验证商品',
-    '评估单品':'定位一件商品 → 核对已有证据 → 补充缺失数据 → 提示风险',
-    '竞品对比':'确认对比对象 → 检查可比样本 → 按同一口径比较 → 提示差异',
-    '市场机会':'界定类目 → 汇总样本 → 识别证据缺口 → 输出市场观察',
-    '寻找货源':'核对采购要求 → 查询报价 → 按需补查库存与起订量 → 估算首批货款'
-  };
-  function resolvePolicy(question,intent){
-    const base=config().selectionPolicy;
-    const scene=intent || (/竞品|对比|比较|哪款更/.test(question)?'竞品对比':/评估|单品|商品分析|分析.{0,4}第/.test(question)?'评估单品':/市场|统计|均价|数据分析/.test(question)?'市场机会':/1688|采购|找货|库存|起订/.test(question)?'寻找货源':/发现|选品|找|搜索/.test(question)?'发现商品':'');
-    return {...base,...base.scenes[scene],scene};
-  }
-
-  function clarification(question,previous,conditions={},images=[],product=null){
-    if(!resolvePolicy(question,conditions.intent).requirePlatform || previous || conditions.platform || images.length || product ||
-      /1688|amazon|亚马逊|tiktok|抖音|https?:|联网|公开搜索|怎么选|如何选/i.test(question))return '';
-    return conditions.intent || conditions.category || /找|评估|选品|对比|比较|研究|搜|分析|库存|采购|竞品|背包|保温杯|针织/.test(question)
-      ? '请先选择经营平台，或在需求中写明 1688、TikTok Shop 或 Amazon。' : '';
-  }
   function selectCapabilities(question,previous,conditions={},images=[]){
-    const data=config(), settings=data.selectionPolicy;
-    const available=data.skills.filter(s=>s.enabled && assignment(s,FashAccountStore.SELF));
+    const data=config();
+    const available=data.skills.filter(s=>s.enabled);
     const byId=id=>available.find(s=>s.id===id);
     const custom=available.find(s=>s.engine==='auto' && s.id!=='auto' && question.includes(s.name));
 
     if(images.some(i=>i.content!=null)||/如何选|怎么选|^你好/.test(question))return [byId('auto')];
-    if(!conditions.intent){
-      const hit=settings.routes.find(r=>r.words.some(word=>question.toLowerCase().includes(word.toLowerCase())));
-      if(hit)return [byId(hit.id)];
-      if(custom)return [custom];
-    }
+    if(custom)return [custom];
+    // Offline fixtures approximate intent recognition; no per-scene or admin routing tables.
     const rules=[
       ['competitor',/竞品|比较|对比|竞争情况|哪款更/],
       ['product',/评估单品|商品分析|单品|分析.{0,5}第|评估.{0,4}款/],
@@ -600,11 +561,10 @@ window.AgentRuntime = (() => {
       ['trial',/小单试采|试单/],['shortage',/补货缺口/],
       ['supplier',/供应商对照/],['supply',/库存核查|核查库存|查库存/]
     ];
-    if(conditions.intent==='发现商品' && !/竞品|对比|比较|分析|统计|库存核查|查库存/.test(question))return [byId(/amazon|亚马逊|tiktok/i.test(question)?'auto':'sourcing')];
     const ids=rules.filter(([,re])=>re.test(question)).map(([id])=>id);
     if(ids.length)return ids.map(byId);
     const sourcing=/发现商品|找|搜索|采购|1688/.test(question)&&!/amazon|亚马逊|tiktok|联网|公开/i.test(question)&&!previous?.publicSource;
     return [byId(sourcing?'sourcing':'auto')];
   }
-  return {sceneFlows,resolvePolicy,selectCapabilities, clarification, defaultPolicy:()=>structuredClone(policyDefaults), analyzeResults, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, assignment, assign, installed: (skill, user) => Boolean(assignment(skill, user)), entry, execute};
+  return {selectCapabilities, analyzeResults, models, binding, sharedTools, publicBox, plan, config, save, key, toolboxes, resolveTools, entry, execute};
 })();
